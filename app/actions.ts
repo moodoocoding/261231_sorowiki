@@ -9,7 +9,9 @@ import { removeFiles } from "@/lib/files.ts";
 import { cleanLink, firstEmoji, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
 import { createPage, createStarterMenu, getPage, listRevisions, movePage, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
 import { sheetRef } from "@/lib/grid.ts";
-import { sheetTag } from "@/lib/sheet.ts";
+import { cleanCell, isScriptUrl } from "@/lib/script.ts";
+import { readSheet, sheetTag } from "@/lib/sheet.ts";
+import { callScript, getScript, prepareScript, removeScript, saveScript } from "@/lib/sheet-write.ts";
 import { discardIntake, finishIntake, getIntake, retryIntake } from "@/lib/intakes.ts";
 import { UserError } from "@/lib/sources.ts";
 import { createToken, readConfig, roleForPassword, SESSION_DAYS } from "@/lib/session.ts";
@@ -52,13 +54,71 @@ export async function logout() {
   redirect("/login");
 }
 
-/** 시트를 고친 뒤 바로 새 내용을 보이게 합니다. */
-export async function reloadSheet(id: number) {
+const sheetOf = async (id: number) => {
+  const ref = sheetRef((await getPage(id))?.link ?? "");
+  if (!ref) throw new Error("구글 시트가 연결된 안내가 아닙니다.");
+  return ref;
+};
+
+const SHEET_ERRORS: Record<string, string> = {
+  key: "연결 열쇠가 맞지 않아요. 편집자가 ‘연결 설정’에서 코드를 다시 붙여넣어야 해요.",
+  url: "연결 주소가 올바르지 않아요. 편집자가 ‘연결 설정’을 확인해야 해요.",
+  access: "구글 시트 연결이 막혔어요. 편집자가 ‘연결 설정’에서 배포 설정을 확인해야 해요.",
+  network: "저장됐는지 확인하지 못했어요. 잠시 뒤 표를 확인하고 다시 저장해 주세요.",
+  busy: "여러 명이 한꺼번에 쓰고 있어요. 잠시 뒤 다시 저장해 주세요.",
+  moved: "그사이 시트의 줄이나 칸이 바뀌었어요. 쓰던 글을 복사하고 새로고침한 뒤 다시 써 주세요.",
+  formula: "계산식이 든 칸이라 위키에서는 고칠 수 없어요. 구글 시트에서 고쳐 주세요.",
+};
+
+type CellInput = { page: number; gid: string; row: number; col: number; old: string; value: string };
+
+/** 표의 칸 하나를 구글 시트에 저장합니다. 보기용 비밀번호로도 신청할 수 있습니다. */
+export async function saveCell(q: CellInput): Promise<{ value: string } | { error: string; now?: string }> {
   await requireViewer();
-  const ref = Number.isInteger(id) ? sheetRef((await getPage(id))?.link ?? "") : null;
-  if (!ref) return;
+  if (![q?.page, q?.row, q?.col].every(Number.isInteger) || ![q.gid, q.old, q.value].every((v) => typeof v === "string")) throw new Error("잘못된 요청입니다.");
+  const value = cleanCell(q.value);
+  if (value.length > 500) return { error: "500자까지 쓸 수 있어요." };
+  if (value.startsWith("=")) return { error: "=로 시작하는 글은 쓸 수 없어요." };
+  const ref = await sheetOf(q.page);
+  const [view, script] = await Promise.all([readSheet(ref, q.gid), getScript(ref.id)]);
+  if (!script?.url) return { error: "아직 구글 시트와 연결되지 않았어요." };
+  const r = view?.gid === q.gid ? view.grid.at.indexOf(q.row) : -1, c = view?.grid.cols.indexOf(q.col) ?? -1;
+  // 화면에 나온 표의 칸만 고칠 수 있습니다. 머리와 첫 칸은 고치지 않습니다.
+  if (!view || r < 0 || c < 1) return { error: SHEET_ERRORS.moved };
+  const { grid } = view;
+  const checks = [
+    { row: q.row, col: grid.cols[0], text: grid.rows[r][0] },
+    ...grid.head.map((h, i) => ({ row: grid.top + i, col: q.col, text: h[c] })),
+  ];
+  const res = await callScript(script, { action: "set", gid: q.gid, row: q.row, col: q.col, old: cleanCell(q.old), value, checks });
   updateTag(sheetTag(ref.id));
-  revalidatePath(`/pages/${id}`);
+  if (res.error === "changed") return { error: res.now ? `그사이 다른 사람이 “${res.now}”라고 썼어요. 그래도 바꾸려면 다시 저장을 눌러 주세요.` : "그사이 이 칸이 비워졌어요. 그대로 쓰려면 다시 저장을 눌러 주세요.", now: res.now ?? "" };
+  if (!res.ok) return { error: SHEET_ERRORS[res.error ?? ""] ?? SHEET_ERRORS.network };
+  revalidatePath(`/pages/${q.page}`);
+  return { value: res.value ?? value };
+}
+
+export async function connectSheet(_: FormState, form: FormData): Promise<FormState> {
+  await requireEditor();
+  const id = num(form, "id"), url = text(form, "url").replace(/[?#].*$/, "");
+  if (/\/dev$/.test(url)) return { error: "시험용 주소예요. ‘배포 → 새 배포’에서 나온, /exec로 끝나는 주소를 넣어 주세요." };
+  if (!isScriptUrl(url)) return { error: "웹 앱 URL을 확인해 주세요. https://script.google.com으로 시작하고 /exec로 끝나요." };
+  const ref = await sheetOf(id);
+  const { key } = await prepareScript(ref.id);
+  const res = await callScript({ url, key }, { action: "ping" });
+  if (res.error === "key" || (res.ok && res.sheet !== ref.id)) return { error: "코드가 이 화면의 것과 달라요. 1번부터 코드를 다시 복사해 붙여넣고 새로 배포해 주세요." };
+  if (!res.ok) return { error: res.error === "network" ? "구글에서 답이 없어요. 잠시 뒤 다시 눌러 주세요." : "구글이 연결을 막았어요. 배포할 때 ‘액세스 권한이 있는 사용자’가 ‘모든 사용자’인지, 액세스 승인을 마쳤는지 확인해 주세요." };
+  await saveScript(ref.id, url);
+  revalidatePath("/", "layout");
+  redirect(`/pages/${id}`);
+}
+
+export async function disconnectSheet(form: FormData) {
+  await requireEditor();
+  const id = num(form, "id");
+  await removeScript((await sheetOf(id)).id);
+  revalidatePath("/", "layout");
+  redirect(`/pages/${id}`);
 }
 
 function readPage(form: FormData): PageInput | string {

@@ -138,6 +138,9 @@ test("구글 시트의 제목, 안내, 표를 나누고 이번 주 탭을 고른
   assert.deepEqual(grid.notes, ['1. 선착순\n2. "준비물" 신청', "다른 반 것은 지우지 마세요", "오전만 사용"]);
   assert.deepEqual(grid.head, [["", "12월 21일", "12월 22일", "12월 23일"], ["", "월요일", "화요일", "수요일"]]);
   assert.deepEqual(grid.rows, [["1교시\n(9:00)", "3-1", "", ""], ["2교시", "", "", ""]]);
+  // 시트에서의 위치를 그대로 기억해야 엉뚱한 칸을 고치지 않는다
+  grid.rows.forEach((r, i) => r.forEach((c, j) => assert.equal(c, raw[grid.at[i] - 1][grid.cols[j] - 1] ?? "")));
+  grid.head.forEach((h, i) => h.forEach((c, j) => assert.equal(c, raw[grid.top + i - 1][grid.cols[j] - 1] ?? "")));
   assert.equal(g.weekStart(raw), Date.UTC(2026, 11, 21));
   const weeks = [Date.UTC(2026, 11, 14), Date.UTC(2026, 11, 21)].map((start) => ({ start }));
   assert.equal(g.pickWeek(weeks, "2026-12-23")?.current, true);

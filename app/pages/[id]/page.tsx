@@ -13,6 +13,7 @@ import { getPage, listFiles, listPages } from "@/lib/pages.ts";
 import { SCHEDULE_MIN } from "@/lib/schedule.ts";
 import { sheetRef } from "@/lib/grid.ts";
 import { readSheet } from "@/lib/sheet.ts";
+import { getScript } from "@/lib/sheet-write.ts";
 import { inlineType } from "@/lib/upload.ts";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[] }> };
@@ -33,7 +34,7 @@ export default async function Page({ params, searchParams }: Props) {
   const empty = !page.body && !page.link && !page.summary && !page.dates.length && !files.length;
   const ref = sheetRef(page.link);
   const { tab } = await searchParams;
-  const view = ref && (await readSheet(ref, typeof tab === "string" ? tab : undefined));
+  const [view, script] = ref ? await Promise.all([readSheet(ref, typeof tab === "string" ? tab : undefined), getScript(ref.id)]) : [null];
   const calendar = page.dates.length >= SCHEDULE_MIN;
   return (
     <article className={calendar || ref ? "wide" : "narrow"}>
@@ -55,7 +56,7 @@ export default async function Page({ params, searchParams }: Props) {
       {page.link && !ref && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
-      {ref && <Sheet view={view} link={page.link} page={id} />}
+      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} />}
       {calendar && <Schedule dates={page.dates} />}
       {page.dates.length > 0 && !calendar && (
         <DateCards dates={page.dates} />

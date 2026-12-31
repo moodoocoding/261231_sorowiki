@@ -67,6 +67,11 @@ ALTER TABLE files ALTER COLUMN page_id DROP NOT NULL;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS intake_id int REFERENCES intakes(id);
 ALTER TABLE files ADD COLUMN IF NOT EXISTS key text NOT NULL DEFAULT gen_random_uuid()::text;
 ALTER TABLE file_chunks ALTER COLUMN data DROP NOT NULL;
+CREATE TABLE IF NOT EXISTS sheet_scripts (
+  sheet_id text PRIMARY KEY,
+  key text NOT NULL,
+  url text NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS login_failures (
   ip text NOT NULL,
   at timestamptz NOT NULL DEFAULT now()

@@ -1,6 +1,7 @@
 // 구글 시트에서 받은 표를 화면에 보여 줄 모양으로 바꿉니다.
 export type Tab = { gid: string; name: string };
-export type Grid = { title: string; notes: string[]; head: string[][]; rows: string[][] };
+/** top, at, cols는 머리, 각 줄, 각 칸이 시트에서 몇 번째인지(1부터)입니다. */
+export type Grid = { title: string; notes: string[]; head: string[][]; rows: string[][]; top: number; at: number[]; cols: number[] };
 
 export function sheetRef(link: string) {
   const m = /^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,100})(?=[/?#]|$)/.exec(link);
@@ -33,7 +34,7 @@ export function toGrid(raw: string[][]): Grid {
   const most = Math.max(0, ...all.map(filled));
   const at = all.findIndex((r) => filled(r) > 2 && filled(r) >= most * 0.6 && !r.some((c) => c.length > 40 || /[:：]$/.test(c)));
   const above = (at < 0 ? all : all.slice(0, at)).flat().filter(Boolean);
-  if (at < 0) return { title: "", notes: above, head: [], rows: [] };
+  if (at < 0) return { title: "", notes: above, head: [], rows: [], top: 0, at: [], cols: [] };
   // 첫 칸이 빈 줄이 이어지면(날짜 다음 줄의 요일) 머리를 두 줄로 봅니다.
   const first = (r: string[]) => r.findIndex(Boolean);
   const two = at + 1 < all.length && filled(all[at + 1]) > 2 && filled(all[at + 1]) === filled(all[at]) &&
@@ -47,7 +48,9 @@ export function toGrid(raw: string[][]): Grid {
   const title = short[0] && above[0] === short[0] ? short[0] : "";
   // "주 시작일:" 같은 이름표와 그 날짜는 표에 이미 나오므로 뺍니다.
   const notes = [...above.slice(title ? 1 : 0), ...outside].filter((c) => !/[:：]$/.test(c) && !/^20\d\d\. ?\d+\. ?\d+\.?$/.test(c));
-  return { title, notes: [...new Set(notes)], head: head.map(cut), rows: body.map(cut).filter(filled) };
+  const rows = body.flatMap((r, i) => (filled(cut(r)) ? [{ row: cut(r), at: at + head.length + i + 1 }] : []));
+  const cols = Array.from({ length: width }, (_, i) => i + 1).filter((n) => inside(n - 1));
+  return { title, notes: [...new Set(notes)], head: head.map(cut), rows: rows.map((r) => r.row), top: at + 1, at: rows.map((r) => r.at), cols };
 }
 
 const DAY = 86_400_000;
