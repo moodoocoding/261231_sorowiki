@@ -1,3 +1,4 @@
+import { Months } from "@/components/Months.tsx";
 import { formatDay, today, type KeyDate } from "@/lib/format.ts";
 import { byMonth, daysUntil, toEvents, type Event } from "@/lib/schedule.ts";
 
@@ -15,6 +16,7 @@ export function Schedule({ dates }: { dates: KeyDate[] }) {
   const events = toEvents(dates);
   const next = events.filter((e) => (e.end ?? e.start) >= now && !e.off).slice(0, 3);
   const months = byMonth(events);
+  const first = (months.find(([m]) => m >= now.slice(0, 7)) ?? months.at(-1)!)[0];
   return (
     <section className="schedule" aria-label="일정표">
       {next.length > 0 && (
@@ -29,12 +31,11 @@ export function Schedule({ dates }: { dates: KeyDate[] }) {
         </ul>
       )}
       <p className="key"><span>학교 행사</span><span className="off">쉬는 날</span></p>
-      <div className="months">
-        {months.map(([month, list], i) => (
-          <section key={month}>
-            <h2 style={{ background: COLORS[Number(month.slice(5)) % COLORS.length] }}>
-              {Number(month.slice(5))}월{(i === 0 || months[i - 1][0].slice(0, 4) !== month.slice(0, 4)) && <small>{month.slice(0, 4)}년</small>}
-            </h2>
+      <Months first={first} months={months.map(([month, list], i) => ({
+        key: month, name: `${Number(month.slice(5))}월`, past: month < first,
+        view: (
+          <>
+            <h2 style={{ background: COLORS[Number(month.slice(5)) % COLORS.length] }}>{Number(month.slice(5))}월<small className={i > 0 && months[i - 1][0].slice(0, 4) === month.slice(0, 4) ? "same" : undefined}>{month.slice(0, 4)}년</small></h2>
             <ul>
               {list.map((e, j) => (
                 <li key={j} className={e.off ? "off" : undefined}>
@@ -43,9 +44,9 @@ export function Schedule({ dates }: { dates: KeyDate[] }) {
                 </li>
               ))}
             </ul>
-          </section>
-        ))}
-      </div>
+          </>
+        ),
+      }))} />
     </section>
   );
 }

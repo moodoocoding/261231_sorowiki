@@ -7,7 +7,7 @@ import { findCategory } from "@/lib/categories.ts";
 import { query } from "@/lib/db.ts";
 import { removeFiles } from "@/lib/files.ts";
 import { cleanLink, firstEmoji, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
-import { createPage, createStarterMenu, getPage, listRevisions, movePage, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
+import { createPage, createStarterMenu, getPage, listRevisions, movePage, setPinned, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
 import { sheetRef } from "@/lib/grid.ts";
 import { cleanCell, isScriptUrl } from "@/lib/script.ts";
 import { readSheet, sheetTag } from "@/lib/sheet.ts";
@@ -181,6 +181,12 @@ export async function makeStarterMenu() {
 export async function move(form: FormData) {
   await requireEditor();
   await movePage(num(form, "id"), form.get("to") === "up");
+  revalidatePath("/", "layout");
+}
+
+export async function pinPage(form: FormData) {
+  await requireEditor();
+  await setPinned(num(form, "id"), form.get("on") === "1");
   revalidatePath("/", "layout");
 }
 

@@ -22,6 +22,13 @@ export function SheetTable({ grid, days, page, gid, canEdit }: { grid: Grid; day
   const open = editing !== null;
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
 
+  // 화면이 좁으면 오늘 요일이 바로 보이게 옆으로 옮깁니다.
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroll.current, th = box?.querySelector<HTMLElement>("thead .today"), side = box?.querySelector<HTMLElement>("thead th");
+    if (box && th && side) box.scrollLeft = th.offsetLeft - side.offsetWidth;
+  }, [gid]);
+
   const key = (r: number, c: number) => `${gid}:${grid.at[r]}:${grid.cols[c]}`;
   // 구글이 새 내용을 내보내기까지 잠깐 걸리므로, 그동안은 방금 저장한 글을 보여 줍니다.
   const show = (r: number, c: number) => {
@@ -46,7 +53,7 @@ export function SheetTable({ grid, days, page, gid, canEdit }: { grid: Grid; day
   return (
     <>
       <p className="saved" role="status">{done}</p>
-      <div className="scroll">
+      <div className="scroll" ref={scroll}>
         <table>
           <thead><tr>{grid.head[0].map((c, i) => <th key={i} className={days[i] ? "today" : undefined}>{c}{grid.head[1]?.[i] && <small>{grid.head[1][i]}</small>}</th>)}</tr></thead>
           <tbody>

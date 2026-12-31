@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteFile, trashPage } from "@/app/actions.ts";
+import { deleteFile, pinPage, trashPage } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
 import { Sheet } from "@/components/Sheet.tsx";
@@ -9,7 +9,7 @@ import { Uploader } from "@/components/Uploader.tsx";
 import { getRole, requireViewer } from "@/lib/auth.ts";
 import { categoryOf } from "@/lib/categories.ts";
 import { formatDateTime, formatSize, linkWikiTitles, parseId } from "@/lib/format.ts";
-import { getPage, listFiles, listPages } from "@/lib/pages.ts";
+import { getPage, listFiles, listPages, PIN_MAX } from "@/lib/pages.ts";
 import { SCHEDULE_MIN } from "@/lib/schedule.ts";
 import { sheetRef } from "@/lib/grid.ts";
 import { readSheet } from "@/lib/sheet.ts";
@@ -35,6 +35,7 @@ export default async function Page({ params, searchParams }: Props) {
   const ref = sheetRef(page.link);
   const { tab } = await searchParams;
   const [view, script] = ref ? await Promise.all([readSheet(ref, typeof tab === "string" ? tab : undefined), getScript(ref.id)]) : [null];
+  const pinned = all.some((p) => p.id === id && p.pinned), full = !pinned && all.filter((p) => p.pinned).length >= PIN_MAX;
   const calendar = page.dates.length >= SCHEDULE_MIN;
   return (
     <article className={calendar || ref ? "wide" : "narrow"}>
@@ -47,6 +48,13 @@ export default async function Page({ params, searchParams }: Props) {
       {editor && (
         <div className="row toolbar">
           <Link className="btn primary" href={`/pages/${id}/edit`}>고치기</Link>
+          {!empty && (
+            <form action={pinPage}>
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="on" value={pinned ? "0" : "1"} />
+              <button className="btn" disabled={full}>{pinned ? "첫 화면에서 내리기" : full ? `첫 화면 바로가기 ${PIN_MAX}개가 다 찼어요` : "첫 화면에 고정"}</button>
+            </form>
+          )}
           <form action={trashPage}>
             <input type="hidden" name="id" value={id} />
             <ConfirmButton className="btn danger" message="이 안내를 휴지통으로 옮길까요?">지우기</ConfirmButton>

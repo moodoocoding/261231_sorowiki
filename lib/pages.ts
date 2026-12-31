@@ -12,6 +12,8 @@ export type Page = PageInput & {
 export type PageItem = Pick<Page, "id" | "title" | "icon" | "link" | "category" | "summary" | "updated_at"> & {
   /** 본문도 링크도 첨부도 없는, 이름만 있는 메뉴 */
   empty: boolean;
+  /** 첫 화면 바로가기에 고정함 */
+  pinned: boolean;
   /** 최근 3일 안에 내용이 바뀜 */
   fresh: boolean;
 };
@@ -20,11 +22,17 @@ export type FileItem = { id: number; page_id: number; name: string; size: number
 
 const EMPTY = `(body = '' AND link = '' AND summary = '' AND dates = '[]'::jsonb
   AND NOT EXISTS (SELECT 1 FROM files f WHERE f.page_id = pages.id AND f.ready))`;
-const ITEM = `id, title, icon, link, category, summary, updated_at, ${EMPTY} AS empty,
+const ITEM = `id, title, icon, link, category, summary, updated_at, pinned, ${EMPTY} AS empty,
   (updated_at > now() - interval '3 days' AND NOT ${EMPTY}) AS fresh`;
 
 export const listPages = () =>
   query<PageItem>(`SELECT ${ITEM} FROM pages WHERE status = 'published' ORDER BY position, id`);
+
+export const PIN_MAX = 4;
+/** 바로가기는 네 개까지. 이미 다 찼으면 그대로 둡니다. */
+export const setPinned = (id: number, on: boolean) =>
+  query(`UPDATE pages SET pinned = $2 WHERE id = $1 AND status = 'published'
+    AND (NOT $2 OR (SELECT count(*) FROM pages WHERE pinned AND status = 'published') < ${PIN_MAX})`, [id, on]);
 
 export const listTrash = () =>
   query<PageItem>(`SELECT ${ITEM} FROM pages WHERE status = 'trash' ORDER BY updated_at DESC`);
