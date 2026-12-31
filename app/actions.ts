@@ -1,13 +1,15 @@
 "use server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { COOKIE, requireEditor } from "@/lib/auth.ts";
+import { COOKIE, requireEditor, requireViewer } from "@/lib/auth.ts";
 import { findCategory } from "@/lib/categories.ts";
 import { query } from "@/lib/db.ts";
 import { removeFiles } from "@/lib/files.ts";
 import { cleanLink, firstEmoji, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
 import { createPage, createStarterMenu, getPage, listRevisions, movePage, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
+import { sheetRef } from "@/lib/grid.ts";
+import { sheetTag } from "@/lib/sheet.ts";
 import { discardIntake, finishIntake, getIntake, retryIntake } from "@/lib/intakes.ts";
 import { UserError } from "@/lib/sources.ts";
 import { createToken, readConfig, roleForPassword, SESSION_DAYS } from "@/lib/session.ts";
@@ -48,6 +50,15 @@ export async function logout() {
   (await cookies()).delete(COOKIE);
   revalidatePath("/", "layout");
   redirect("/login");
+}
+
+/** 시트를 고친 뒤 바로 새 내용을 보이게 합니다. */
+export async function reloadSheet(id: number) {
+  await requireViewer();
+  const ref = Number.isInteger(id) ? sheetRef((await getPage(id))?.link ?? "") : null;
+  if (!ref) return;
+  updateTag(sheetTag(ref.id));
+  revalidatePath(`/pages/${id}`);
 }
 
 function readPage(form: FormData): PageInput | string {

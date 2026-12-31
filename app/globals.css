@@ -199,3 +199,6 @@ main h2 { font-size: 20px; margin: 36px 0 8px; }
 .sheet small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); } .sheet thead .today small { color: inherit; }
 .sheet tr > th:first-child { position: sticky; left: 0; background: var(--soft); min-width: 96px; white-space: nowrap; border-right: 1px solid var(--line); }
 .sheet td.on { background: var(--ps); font-weight: 600; box-shadow: inset 0 0 0 3px #fff; border-radius: 10px; }
+.sheet-edit p { margin: 0 0 10px; } .sheet-edit iframe { display: block; width: 100%; height: min(720px, calc(100vh - 170px)); min-height: 460px; border: 2px solid var(--p); border-radius: 12px; background: #fff; }
+.sheet-bar .on-phone { display: none; }
+@media (max-width: 720px), (pointer: coarse) { .sheet-bar .on-phone { display: inline-flex; } .sheet-bar .on-pc { display: none; } }

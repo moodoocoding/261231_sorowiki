@@ -4,9 +4,11 @@ import { nearTabs, parseCsv, pickWeek, toGrid, weekStart, type Grid, type Tab } 
 
 export type SheetView = { grid: Grid; tabs: Tab[]; gid: string; current: boolean | null };
 
-const get = async (url: string, type: string) => {
+export const sheetTag = (id: string) => `sheet:${id}`;
+
+const get = async (id: string, path: string, type: string) => {
   // 30초 안에 여러 명이 열면 한 번만 받아 옵니다.
-  const res = await fetch(url, { next: { revalidate: 30 }, signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/${path}`, { next: { revalidate: 30, tags: [sheetTag(id)] }, signal: AbortSignal.timeout(10_000) });
   // 비공개 시트는 로그인 화면(HTML)으로 넘어갑니다.
   if (!res.ok || !res.headers.get("content-type")?.startsWith(type) || new URL(res.url).hostname === "accounts.google.com") throw new Error(`시트 응답 ${res.status}`);
   const text = await res.text();
@@ -15,7 +17,7 @@ const get = async (url: string, type: string) => {
 };
 
 const readTabs = async (id: string): Promise<Tab[]> => {
-  const html = await get(`https://docs.google.com/spreadsheets/d/${id}/htmlview`, "text/html").catch(() => "");
+  const html = await get(id, "htmlview", "text/html").catch(() => "");
   return [...html.matchAll(/items\.push\(\{name: ("(?:[^"\\]|\\.)*"), pageUrl: "[^"]*", gid: "(\d+)"/g)].map((m) => {
     try { return { name: String(JSON.parse(m[1].replace(/\\x([0-9a-f]{2})/gi, "\\u00$1"))), gid: m[2] }; } catch { return { name: m[2], gid: m[2] }; }
   });
@@ -25,7 +27,7 @@ const readTabs = async (id: string): Promise<Tab[]> => {
 export async function readSheet(ref: { id: string; gid: string }, wanted?: string): Promise<SheetView | null> {
   const now = today();
   const read = async (gid: string) =>
-    parseCsv(await get(`https://docs.google.com/spreadsheets/d/${ref.id}/export?format=csv${gid && `&gid=${gid}`}`, "text/csv"));
+    parseCsv(await get(ref.id, `export?format=csv${gid && `&gid=${gid}`}`, "text/csv"));
   try {
     const tabs = await readTabs(ref.id);
     const chosen = tabs.find((t) => t.gid === wanted);

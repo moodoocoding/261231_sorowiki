@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh.tsx";
+import { SheetEditor } from "@/components/SheetEditor.tsx";
 import { today } from "@/lib/format.ts";
-import { isDay, orderTabs, type Tab } from "@/lib/grid.ts";
+import { isDay, orderTabs, sheetRef, type Tab } from "@/lib/grid.ts";
 import type { SheetView } from "@/lib/sheet.ts";
 
 function Cell({ text }: { text: string }) {
@@ -11,21 +12,19 @@ function Cell({ text }: { text: string }) {
 }
 
 export function Sheet({ view, link, page }: { view: SheetView | null; link: string; page: number }) {
-  const open = <a className="btn" href={view ? link.replace(/[?#].*$/, "") + `#gid=${view.gid}` : link} target="_blank" rel="noopener noreferrer">구글 시트에서 고치기 ↗</a>;
-  if (!view) return <div className="wait"><p>구글 시트를 읽지 못했어요. 시트의 공유 설정이 “링크가 있는 모든 사용자”인지 확인해 주세요.</p>{open}</div>;
+  const ref = sheetRef(link);
+  if (!view || !ref) return <div className="wait"><p>구글 시트를 읽지 못했어요. 시트의 공유 설정이 “링크가 있는 모든 사용자”인지 확인해 주세요.</p><a className="btn" href={link} target="_blank" rel="noopener noreferrer">구글 시트 열기 ↗</a></div>;
   const { grid, tabs, gid, current } = view;
   const now = today();
   const days = grid.head[0]?.map((c) => isDay(c, now)) ?? [];
   const { near, all } = orderTabs(tabs, gid, now);
   const links = (list: Tab[]) => list.map((t) => <Link key={t.gid} href={`/pages/${page}?tab=${t.gid}`} aria-current={t.gid === gid ? "page" : undefined} scroll={false}>{t.name}</Link>);
+  const name = tabs.find((t) => t.gid === gid)?.name ?? grid.title;
   return (
     <section className="sheet" aria-label={grid.title || "구글 시트"}>
       <AutoRefresh />
-      <div className="sheet-bar">
-        <h2>{tabs.find((t) => t.gid === gid)?.name ?? grid.title}{current && <em>이번 주</em>}</h2>
-        <span className="muted">시트를 고치면 1분 안에 여기에도 바뀌어요</span>
-        {open}
-      </div>
+      <SheetEditor page={page} sheet={ref.id} gid={gid} title={name}
+        bar={<><h2>{name}{current && <em>이번 주</em>}</h2><span className="muted">누가 고치면 1분 안에 여기에도 바뀌어요</span></>}>
       {current === false && <p className="muted">이번 주 탭이 아직 없어서 가장 가까운 주를 보여 드려요.</p>}
       {tabs.length > 1 && (
         <nav className="tabs" aria-label="다른 탭">
@@ -48,6 +47,7 @@ export function Sheet({ view, link, page }: { view: SheetView | null; link: stri
           </table>
         </div>
       )}
+      </SheetEditor>
     </section>
   );
 }
