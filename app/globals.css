@@ -145,3 +145,21 @@ main h2 { font-size: 20px; margin: 36px 0 8px; }
 .rows .intake p { margin: 2px 0 0; }
 .box ul { margin: 4px 0 0; padding-left: 20px; }
 .tool em { font-style: normal; font-size: 13px; background: #ffd44f; color: #3c2d00; border-radius: 9px; padding: 0 7px; margin-left: 5px; }
+
+.next { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0; margin: 20px 0; }
+.next li { border-radius: 14px; background: var(--ps); padding: 14px 18px; }
+.next em, .next b, .next span { display: block; } .next em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--p); }
+.next b { font-size: 18px; line-height: 1.4; } .next span { color: var(--muted); font-size: 15px; }
+.key { display: flex; gap: 18px; margin: 26px 0 12px; font-size: 14px; color: var(--muted); }
+.key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--ink); margin-right: 7px; } .key .off::before { background: var(--red); }
+.months { columns: 3; column-gap: 30px; }
+.months > section { break-inside: avoid; padding-bottom: 28px; }
+.months h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; padding: 6px 12px; border-radius: 7px; font-size: 18px; }
+.months h2 small { font-size: 14px; font-weight: 600; }
+.months ul { list-style: none; margin: 0; padding: 0; }
+.months li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 6px 12px; line-height: 1.5; }
+.months time { color: var(--muted); font-size: 14px; white-space: nowrap; } .months time b { display: inline-block; width: 26px; color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.months li span { font-weight: 500; } .months li small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.months .off time b, .months .off span { color: var(--red); }
+@media (max-width: 1050px) { .months { columns: 2; } }
+@media (max-width: 640px) { .months { columns: 1; } }

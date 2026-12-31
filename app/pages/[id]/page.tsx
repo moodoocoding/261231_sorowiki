@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { deleteFile, trashPage } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
+import { Schedule } from "@/components/Schedule.tsx";
 import { Uploader } from "@/components/Uploader.tsx";
 import { getRole, requireViewer } from "@/lib/auth.ts";
 import { categoryOf } from "@/lib/categories.ts";
 import { formatDateTime, formatDay, formatSize, linkWikiTitles, parseId } from "@/lib/format.ts";
 import { getPage, listFiles, listPages } from "@/lib/pages.ts";
+import { SCHEDULE_MIN } from "@/lib/schedule.ts";
 import { inlineType } from "@/lib/upload.ts";
 
 type Props = { params: Promise<{ id: string }> };
@@ -26,8 +28,9 @@ export default async function Page({ params }: Props) {
   const category = categoryOf(page.category);
   const siblings = all.filter((p) => p.id !== id && !p.link && categoryOf(p.category).slug === category.slug);
   const empty = !page.body && !page.link && !page.summary && !page.dates.length && !files.length;
+  const calendar = page.dates.length >= SCHEDULE_MIN;
   return (
-    <article className="narrow">
+    <article className={calendar ? "wide" : "narrow"}>
       <div className="crumb"><Link href="/">홈</Link><Link href={`/category/${category.slug}`}>{category.name}</Link><b>{page.title}</b></div>
       <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
       <div className="meta">
@@ -46,7 +49,8 @@ export default async function Page({ params }: Props) {
       {page.link && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
-      {page.dates.length > 0 && (
+      {calendar && <Schedule dates={page.dates} />}
+      {page.dates.length > 0 && !calendar && (
         <ul className="dates">
           {page.dates.map((d, i) => <li key={i}><b>{d.date.slice(0, 4)}년 {formatDay(d.date)}</b> {d.label}</li>)}
         </ul>

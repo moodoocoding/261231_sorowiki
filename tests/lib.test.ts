@@ -89,3 +89,21 @@ test("AI가 읽을 수 있는 형식", () => {
   assert.equal(sourceKind("계획.HWPX"), "text"); assert.equal(sourceKind("a.pdf"), "pdf"); assert.equal(sourceKind("a.jpeg"), "image");
   for (const n of ["a.zip", "a.mp4", "이름없음", "a.heic"]) assert.equal(sourceKind(n), undefined);
 });
+
+test("기간으로 적힌 날짜는 일정 하나로 합친다", async () => {
+  const { toEvents, byMonth } = await import("../lib/schedule.ts");
+  const d = (date: string, label: string) => ({ date, label });
+  const events = toEvents([
+    d("2027-04-12", "체육대회 주간 시작"), d("2027-04-12", "장애인식주간 시작"), d("2027-04-15", "체육대회 주간 종료"), d("2027-04-16", "장애인식주간 종료"),
+    d("2027-04-22", "건강검진 1일차"), d("2027-04-23", "건강검진 2일차"),
+    d("2027-06-14", "학교체험 시작(예정)"), d("2027-07-09", "학교체험 종료(예정)"),
+    d("2027-07-16", "여름방학식"), d("2027-07-17", "여름방학 시작"), d("2027-08-16", "여름방학 마지막 날"), d("2027-10-01", "신청 종료"),
+  ]);
+  assert.deepEqual(events.map((e) => [e.start, e.end, e.label, e.off]), [
+    ["2027-04-12", "2027-04-15", "체육대회 주간", false], ["2027-04-12", "2027-04-16", "장애인식주간", false],
+    ["2027-04-22", "2027-04-23", "건강검진", false], ["2027-06-14", "2027-07-09", "학교체험(예정)", false],
+    ["2027-07-16", undefined, "여름방학식", false], ["2027-07-17", "2027-08-16", "여름방학", true], ["2027-10-01", undefined, "신청 종료", false],
+  ]);
+  assert.deepEqual(byMonth(events).map(([m, l]) => [m, l.length]), [["2027-04", 3], ["2027-06", 1], ["2027-07", 2], ["2027-10", 1]]);
+  assert.equal(toEvents([d("2027-05-01", "검진 1일차"), d("2027-05-09", "검진 2일차")]).length, 2);
+});
