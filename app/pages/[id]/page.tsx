@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteFile, togglePin, trashPage } from "@/app/actions.ts";
+import { deleteFile, trashPage } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
 import { Uploader } from "@/components/Uploader.tsx";
 import { getRole, requireViewer } from "@/lib/auth.ts";
-import { categoryName } from "@/lib/categories.ts";
+import { categoryOf } from "@/lib/categories.ts";
 import { formatDateTime, formatDay, formatSize, linkWikiTitles, parseId } from "@/lib/format.ts";
 import { getPage, listFiles, listPages } from "@/lib/pages.ts";
 import { inlineType } from "@/lib/upload.ts";
@@ -23,10 +23,13 @@ export default async function Page({ params }: Props) {
   const editor = (await requireViewer(`/pages/${id}`)) === "editor";
   const [page, files, all] = await Promise.all([getPage(id), listFiles(id), listPages()]);
   if (!page) notFound();
+  const category = categoryOf(page.category);
+  const siblings = all.filter((p) => p.id !== id && !p.link && categoryOf(p.category).slug === category.slug);
+  const empty = !page.body && !page.link && !page.summary && !page.dates.length && !files.length;
   return (
     <article className="narrow">
-      <Link href={`/category/${page.category}`}>{categoryName(page.category)}</Link>
-      <h1>{page.pinned && <span className="pin">고정</span>}{page.title}</h1>
+      <div className="crumb"><Link href="/">홈</Link><Link href={`/category/${category.slug}`}>{category.name}</Link><b>{page.title}</b></div>
+      <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
       <div className="meta">
         <span>{formatDateTime(page.updated_at)} 수정</span>
         <Link href={`/pages/${id}/history`}>수정 이력</Link>
@@ -34,16 +37,14 @@ export default async function Page({ params }: Props) {
       {editor && (
         <div className="row toolbar">
           <Link className="btn primary" href={`/pages/${id}/edit`}>고치기</Link>
-          <form action={togglePin}>
-            <input type="hidden" name="id" value={id} /><input type="hidden" name="pinned" value={String(!page.pinned)} />
-            <button className="btn">{page.pinned ? "고정 풀기" : "홈에 고정"}</button>
-          </form>
           <form action={trashPage}>
             <input type="hidden" name="id" value={id} />
-            <ConfirmButton className="btn danger" message="이 문서를 휴지통으로 옮길까요?">지우기</ConfirmButton>
+            <ConfirmButton className="btn danger" message="이 안내를 휴지통으로 옮길까요?">지우기</ConfirmButton>
           </form>
         </div>
       )}
+      {page.link && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
+      {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
       {page.dates.length > 0 && (
         <ul className="dates">
@@ -73,6 +74,12 @@ export default async function Page({ params }: Props) {
         </ul>
       )}
       {editor && <Uploader pageId={id} />}
+      {siblings.length > 0 && (
+        <>
+          <h2>같은 묶음의 다른 안내</h2>
+          <div className="siblings">{siblings.map((p) => <Link key={p.id} href={`/pages/${p.id}`}>{p.icon || "📄"} {p.title}</Link>)}</div>
+        </>
+      )}
     </article>
   );
 }

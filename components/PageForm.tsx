@@ -3,20 +3,22 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { savePage } from "@/app/actions.ts";
 import { Markdown } from "@/components/Markdown.tsx";
+import { CALLOUTS } from "@/lib/callouts.ts";
 import { CATEGORIES } from "@/lib/categories.ts";
 import type { KeyDate } from "@/lib/format.ts";
 
 export type Draft = {
-  id?: number; version?: number; title: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
+  id?: number; version?: number; title: string; icon: string; link: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
 };
-const TOOLS = [
+const TOOLS: { label: string; before: string; after?: string; line?: boolean; sample: string }[] = [
   { label: "제목", before: "## ", line: true, sample: "소제목" },
   { label: "굵게", before: "**", after: "**", sample: "강조할 내용" },
   { label: "목록", before: "- ", line: true, sample: "항목" },
-  { label: "번호 목록", before: "1. ", line: true, sample: "항목" },
+  { label: "단계", before: "1. ", line: true, sample: "할 일" },
   { label: "표", before: "\n| 구분 | 내용 |\n| --- | --- |\n| ", after: " |  |\n", sample: "항목" },
   { label: "링크", before: "[", after: "](https://)", sample: "링크 이름" },
-  { label: "문서 연결", before: "[[", after: "]]", sample: "문서 제목" },
+  { label: "안내 연결", before: "[[", after: "]]", sample: "안내 제목" },
+  ...Object.keys(CALLOUTS).map((name) => ({ label: `${name} 상자`, before: `\n> [!${name}]\n> `, after: "\n\n", sample: "내용" })),
 ];
 
 export function PageForm({ draft }: { draft: Draft }) {
@@ -55,18 +57,26 @@ export function PageForm({ draft }: { draft: Draft }) {
         startTransition(() => action(data));
       }}>
       {draft.id && <><input type="hidden" name="id" value={draft.id} /><input type="hidden" name="version" value={draft.version} /></>}
-      <div><label htmlFor="title">제목</label><input id="title" name="title" defaultValue={draft.title} required maxLength={200} /></div>
+      <div className="name-row">
+        <div><label htmlFor="icon">그림</label><input id="icon" name="icon" defaultValue={draft.icon} placeholder="📄" maxLength={16} /></div>
+        <div><label htmlFor="title">제목</label><input id="title" name="title" defaultValue={draft.title} required maxLength={200} /></div>
+      </div>
       <div className="two">
         <div>
-          <label htmlFor="category">분류</label>
+          <label htmlFor="category">묶음</label>
           <select id="category" name="category" defaultValue={draft.category} required>
-            <option value="" disabled>분류 고르기</option>
+            <option value="" disabled>묶음 고르기</option>
             {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </div>
         <div><label htmlFor="tags">태그</label><input id="tags" name="tags" defaultValue={draft.tags.join(", ")} placeholder="쉼표로 구분 (예: 복무, 출장)" /></div>
       </div>
-      <div><label htmlFor="summary">한 줄 요약</label><input id="summary" name="summary" defaultValue={draft.summary} maxLength={500} placeholder="목록에서 제목 아래에 보입니다" /></div>
+      <div>
+        <label htmlFor="link">바깥 주소</label>
+        <input id="link" name="link" inputMode="url" defaultValue={draft.link} placeholder="https://docs.google.com/..." />
+        <p className="hint">구글 시트나 다른 사이트 주소를 넣으면, 첫 화면에서 누를 때 바로 그 페이지가 열려요. 글로 된 안내라면 비워 두세요.</p>
+      </div>
+      <div><label htmlFor="summary">한 줄 요약</label><input id="summary" name="summary" defaultValue={draft.summary} maxLength={500} placeholder="제목 아래와 검색 결과에 보여요" /></div>
       <fieldset>
         <legend>주요 날짜</legend>
         {dates.map((d) => (
@@ -77,7 +87,7 @@ export function PageForm({ draft }: { draft: Draft }) {
           </div>
         ))}
         <button type="button" className="btn" onClick={() => setDates([...dates, { date: "", label: "", key: nextKey.current++ }])}>날짜 추가</button>
-        <p className="hint">홈 화면의 다가오는 일정에 보입니다.</p>
+        <p className="hint">첫 화면 위쪽에 다가오는 일정으로 보여요.</p>
       </fieldset>
       <div>
         <label htmlFor="body">본문</label>
@@ -93,7 +103,7 @@ export function PageForm({ draft }: { draft: Draft }) {
       <div className="row">
         <button className="btn primary" disabled={pending} onClick={() => { dirty.current = false; }}>{pending ? "저장하는 중" : "저장"}</button>
         <Link className="btn" href={draft.id ? `/pages/${draft.id}` : "/"}>취소</Link>
-        {!draft.id && <span className="muted">첨부 파일은 저장한 뒤 문서 화면에서 올릴 수 있습니다.</span>}
+        {!draft.id && <span className="muted">첨부 파일은 저장한 뒤에 올릴 수 있어요.</span>}
       </div>
     </form>
   );

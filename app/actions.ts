@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { COOKIE, requireEditor } from "@/lib/auth.ts";
 import { findCategory } from "@/lib/categories.ts";
 import { query } from "@/lib/db.ts";
-import { formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
-import { createPage, getPage, listRevisions, setPinned, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
+import { cleanLink, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
+import { createPage, createStarterMenu, getPage, listRevisions, movePage, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
 import { createToken, readConfig, roleForPassword, SESSION_DAYS } from "@/lib/session.ts";
 
 export type FormState = { error: string } | null;
@@ -52,7 +52,10 @@ function readPage(form: FormData): PageInput | string {
   const category = text(form, "category");
   if (!title) return "제목을 입력해 주세요.";
   if (title.length > 200) return "제목은 200자까지 쓸 수 있습니다.";
-  if (!findCategory(category)) return "분류를 골라 주세요.";
+  if (!findCategory(category)) return "묶음을 골라 주세요.";
+  const link = cleanLink(text(form, "link"));
+  if (link === null) return "바깥 주소를 확인해 주세요. 예: https://docs.google.com/...";
+  const icon = [...new Intl.Segmenter("ko").segment(text(form, "icon"))][0]?.segment.slice(0, 32) ?? "";
   const days = form.getAll("date").map(String);
   const labels = form.getAll("dateLabel").map((l) => String(l).trim().slice(0, 100));
   const dates: KeyDate[] = [];
@@ -63,7 +66,7 @@ function readPage(form: FormData): PageInput | string {
   }
   dates.sort((a, b) => a.date.localeCompare(b.date));
   const summary = text(form, "summary").slice(0, 500);
-  return { title, category, summary, body: text(form, "body"), tags: parseTags(text(form, "tags")), dates };
+  return { title, icon, link, category, summary, body: text(form, "body"), tags: parseTags(text(form, "tags")), dates };
 }
 
 export async function savePage(_: FormState, form: FormData): Promise<FormState> {
@@ -75,7 +78,7 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
     id = num(form, "id");
     const saved = await updatePage(id, num(form, "version"), input, text(form, "note").slice(0, 200) || "내용 수정");
     if (!saved)
-      return { error: "그사이 다른 사람이 이 문서를 고치거나 지웠습니다. 쓰던 내용을 복사해 두고 새로고침한 뒤 다시 고쳐 주세요." };
+      return { error: "그사이 다른 사람이 이 안내를 고치거나 지웠습니다. 쓰던 내용을 복사해 두고 새로고침한 뒤 다시 고쳐 주세요." };
   } else {
     id = await createPage(input);
   }
@@ -83,9 +86,15 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
   redirect(`/pages/${id}`);
 }
 
-export async function togglePin(form: FormData) {
+export async function makeStarterMenu() {
   await requireEditor();
-  await setPinned(num(form, "id"), form.get("pinned") === "true");
+  await createStarterMenu();
+  revalidatePath("/", "layout");
+}
+
+export async function move(form: FormData) {
+  await requireEditor();
+  await movePage(num(form, "id"), form.get("to") === "up");
   revalidatePath("/", "layout");
 }
 
@@ -110,9 +119,9 @@ export async function restoreRevision(form: FormData) {
   const version = num(form, "version");
   const page = await getPage(id);
   const rev = (await listRevisions(id)).find((r) => r.version === version);
-  if (!page || !rev) throw new Error("문서를 찾을 수 없습니다.");
-  const { title, category, summary, body, tags, dates } = rev;
-  const saved = await updatePage(id, page.version, { title, category, summary, body, tags, dates },
+  if (!page || !rev) throw new Error("안내를 찾을 수 없습니다.");
+  const { title, icon, link, category, summary, body, tags, dates } = rev;
+  const saved = await updatePage(id, page.version, { title, icon, link, category, summary, body, tags, dates },
     `${formatDateTime(rev.created_at)} 내용으로 되돌림`);
   if (!saved) throw new Error("다른 사람이 동시에 고쳤습니다. 다시 시도해 주세요.");
   revalidatePath("/", "layout");

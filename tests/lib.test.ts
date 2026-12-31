@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isValidDate, likePattern, linkWikiTitles, parseId, parseTags, safeNext, today } from "../lib/format.ts";
+import { CATEGORIES, categoryOf, columns, STARTER_MENU, findCategory } from "../lib/categories.ts";
+import { cleanLink, isValidDate, likePattern, linkWikiTitles, parseId, parseTags, safeNext, today } from "../lib/format.ts";
 import { createToken, readConfig, roleForPassword, verifyToken } from "../lib/session.ts";
 import { CHUNK_SIZE, chunkCount, chunkLength, inlineType } from "../lib/upload.ts";
 
@@ -51,4 +52,15 @@ test("파일 조각 나누기와 바로 보기 형식", () => {
   assert.equal(inlineType("안내.PDF"), "application/pdf");
   assert.equal(inlineType("x.svg"), undefined);
   assert.equal(inlineType("x.html"), undefined);
+});
+test("바깥 주소는 http(s)만 받는다", () => {
+  assert.equal(cleanLink(" docs.google.com/x "), "https://docs.google.com/x");
+  assert.equal(cleanLink("http://a.kr/"), "http://a.kr/");
+  assert.equal(cleanLink(""), "");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "a b.kr", "없는주소", "https://id:pw@a.kr"]) assert.equal(cleanLink(bad), null, bad);
+});
+test("묶음과 기본 메뉴가 서로 맞는다", () => {
+  assert.equal(columns().flat().length, CATEGORIES.length);
+  assert.equal(categoryOf("옛날묶음").slug, "etc");
+  for (const [slug] of STARTER_MENU) assert.ok(findCategory(slug), slug);
 });

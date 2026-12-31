@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS pages (
   body text NOT NULL DEFAULT '',
   tags jsonb NOT NULL DEFAULT '[]',
   dates jsonb NOT NULL DEFAULT '[]',
-  pinned boolean NOT NULL DEFAULT false,
   status text NOT NULL DEFAULT 'published',
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -33,6 +32,11 @@ CREATE TABLE IF NOT EXISTS revisions (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (page_id, version)
 );
+ALTER TABLE pages ADD COLUMN IF NOT EXISTS icon text NOT NULL DEFAULT '';
+ALTER TABLE pages ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';
+ALTER TABLE pages ADD COLUMN IF NOT EXISTS position int NOT NULL DEFAULT 0;
+ALTER TABLE revisions ADD COLUMN IF NOT EXISTS icon text NOT NULL DEFAULT '';
+ALTER TABLE revisions ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS files (
   id serial PRIMARY KEY,
   page_id int NOT NULL REFERENCES pages(id) ON DELETE CASCADE,

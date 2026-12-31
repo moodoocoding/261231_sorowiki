@@ -4,18 +4,18 @@ import { requireEditor } from "@/lib/auth.ts";
 import { parseId } from "@/lib/format.ts";
 import { getPage } from "@/lib/pages.ts";
 
-export const metadata = { title: "문서 고치기" };
+export const metadata = { title: "안내 고치기" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const id = parseId((await params).id);
   if (!id) notFound();
   await requireEditor(`/pages/${id}/edit`);
   const page = await getPage(id);
   if (!page) notFound();
-  const { version, title, category, summary, body, tags, dates } = page;
+  const { version, title, icon, link, category, summary, body, tags, dates } = page;
   return (
     <div className="narrow">
-      <h1>문서 고치기</h1>
-      <PageForm key={version} draft={{ id, version, title, category, summary, body, tags, dates }} />
+      <h1>안내 고치기</h1>
+      <PageForm key={version} draft={{ id, version, title, icon, link, category, summary, body, tags, dates }} />
     </div>
   );
 }

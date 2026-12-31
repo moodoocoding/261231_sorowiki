@@ -1,21 +1,30 @@
 import "server-only";
 import { query, tx, type Query } from "./db.ts";
+import { categoryOf, STARTER_MENU } from "./categories.ts";
 import { likePattern, today, type KeyDate } from "./format.ts";
 
 export type PageInput = {
-  title: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
+  title: string; icon: string; link: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
 };
 export type Page = PageInput & {
-  id: number; pinned: boolean; status: string; version: number; created_at: Date; updated_at: Date;
+  id: number; status: string; version: number; created_at: Date; updated_at: Date;
 };
-export type PageItem = Pick<Page, "id" | "title" | "category" | "summary" | "pinned" | "updated_at">;
+export type PageItem = Pick<Page, "id" | "title" | "icon" | "link" | "category" | "summary" | "updated_at"> & {
+  /** 본문도 링크도 첨부도 없는, 이름만 있는 메뉴 */
+  empty: boolean;
+  /** 최근 3일 안에 내용이 바뀜 */
+  fresh: boolean;
+};
 export type Revision = PageInput & { id: number; version: number; note: string; created_at: Date };
 export type FileItem = { id: number; page_id: number; name: string; size: number };
 
-const ITEM = "id, title, category, summary, pinned, updated_at";
+const EMPTY = `(body = '' AND link = '' AND summary = '' AND dates = '[]'::jsonb
+  AND NOT EXISTS (SELECT 1 FROM files f WHERE f.page_id = pages.id AND f.ready))`;
+const ITEM = `id, title, icon, link, category, summary, updated_at, ${EMPTY} AS empty,
+  (updated_at > now() - interval '3 days' AND NOT ${EMPTY}) AS fresh`;
 
 export const listPages = () =>
-  query<PageItem>(`SELECT ${ITEM} FROM pages WHERE status = 'published' ORDER BY pinned DESC, updated_at DESC, id DESC`);
+  query<PageItem>(`SELECT ${ITEM} FROM pages WHERE status = 'published' ORDER BY position, id`);
 
 export const listTrash = () =>
   query<PageItem>(`SELECT ${ITEM} FROM pages WHERE status = 'trash' ORDER BY updated_at DESC`);
@@ -47,24 +56,57 @@ export const upcomingDates = () =>
 
 const addRevision = (q: Query, id: number, version: number, p: PageInput, note: string) =>
   q(
-    `INSERT INTO revisions (page_id, version, title, category, summary, body, tags, dates, note)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9)`,
-    [id, version, p.title, p.category, p.summary, p.body, JSON.stringify(p.tags), JSON.stringify(p.dates), note],
+    `INSERT INTO revisions (page_id, version, title, category, summary, body, tags, dates, icon, link, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11)`,
+    [id, version, ...values(p), note],
   );
 
 const values = (p: PageInput) => [
-  p.title, p.category, p.summary, p.body, JSON.stringify(p.tags), JSON.stringify(p.dates),
+  p.title, p.category, p.summary, p.body, JSON.stringify(p.tags), JSON.stringify(p.dates), p.icon, p.link,
 ];
 
-export const createPage = (p: PageInput, note = "문서 작성") =>
+async function insertPage(q: Query, p: PageInput, note: string) {
+  const [row] = await q<{ id: number }>(
+    `INSERT INTO pages (title, category, summary, body, tags, dates, icon, link, position)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8,
+       (SELECT coalesce(max(position), 0) + 1 FROM pages)) RETURNING id`,
+    values(p),
+  );
+  await addRevision(q, row.id, 1, p, note);
+  return row.id;
+}
+
+export const createPage = (p: PageInput) => tx((q) => insertPage(q, p, "안내 작성"));
+
+/** 위키가 완전히 비어 있을 때만 기본 메뉴를 넣습니다. 단추를 두 번 눌러도 한 번만 들어갑니다. */
+export const createStarterMenu = () =>
   tx(async (q) => {
-    const [row] = await q<{ id: number }>(
-      `INSERT INTO pages (title, category, summary, body, tags, dates)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) RETURNING id`,
-      values(p),
-    );
-    await addRevision(q, row.id, 1, p, note);
-    return row.id;
+    await q("LOCK TABLE pages IN SHARE ROW EXCLUSIVE MODE");
+    const [{ n }] = await q<{ n: number }>("SELECT count(*)::int AS n FROM pages");
+    if (n) return;
+    for (const [category, icon, title] of STARTER_MENU)
+      await insertPage(q, { title, icon, category, link: "", summary: "", body: "", tags: [], dates: [] }, "기본 메뉴");
+  });
+
+/** 묶음 안에서 순서를 한 칸 옮깁니다. */
+export const movePage = (id: number, up: boolean) =>
+  tx(async (q) => {
+    await q("LOCK TABLE pages IN SHARE ROW EXCLUSIVE MODE");
+    const rows = await q<{ id: number; category: string; position: number }>(
+      "SELECT id, category, position FROM pages WHERE status = 'published' ORDER BY position, id");
+    const me = rows.find((r) => r.id === id);
+    if (!me) return;
+    const group = rows.filter((r) => categoryOf(r.category).slug === categoryOf(me.category).slug);
+    const other = group[group.indexOf(me) + (up ? -1 : 1)];
+    if (!other) return;
+    // 순서값이 같으면 번호순으로 보이므로, 먼저 전체 순서를 다시 매긴 뒤 맞바꿉니다.
+    const order = rows.map((r) => r.id);
+    const [a, b] = [order.indexOf(me.id), order.indexOf(other.id)];
+    [order[a], order[b]] = [order[b], order[a]];
+    await q(
+      `UPDATE pages SET position = o.n FROM (SELECT value::int AS id, ordinality::int AS n
+         FROM jsonb_array_elements_text($1::jsonb) WITH ORDINALITY) o WHERE pages.id = o.id`,
+      [JSON.stringify(order)]);
   });
 
 /** 불러온 뒤 다른 사람이 먼저 저장했으면 덮어쓰지 않고 false를 돌려줍니다. */
@@ -72,17 +114,14 @@ export const updatePage = (id: number, version: number, p: PageInput, note: stri
   tx(async (q) => {
     const rows = await q(
       `UPDATE pages SET title = $1, category = $2, summary = $3, body = $4, tags = $5::jsonb, dates = $6::jsonb,
-         version = version + 1, updated_at = now()
-       WHERE id = $7 AND version = $8 AND status = 'published' RETURNING id`,
+         icon = $7, link = $8, version = version + 1, updated_at = now()
+       WHERE id = $9 AND version = $10 AND status = 'published' RETURNING id`,
       [...values(p), id, version],
     );
     if (!rows.length) return false;
     await addRevision(q, id, version + 1, p, note);
     return true;
   });
-
-export const setPinned = (id: number, pinned: boolean) =>
-  query("UPDATE pages SET pinned = $2 WHERE id = $1", [id, pinned]);
 
 export const setStatus = (id: number, status: "published" | "trash") =>
   query("UPDATE pages SET status = $2, updated_at = now() WHERE id = $1", [id, status]);

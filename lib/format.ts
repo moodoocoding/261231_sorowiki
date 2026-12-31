@@ -43,6 +43,19 @@ export function linkWikiTitles(body: string, pages: { id: number; title: string 
   });
 }
 
+/** 바깥 주소. http(s)만 받고, 앞을 빼고 적으면 https를 붙입니다. 잘못된 주소는 null */
+export function cleanLink(s: string) {
+  const raw = s.trim();
+  if (!raw) return "";
+  if (raw.length > 2000 || /\s/.test(raw)) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 로그인 뒤 돌아갈 주소. 외부 사이트로는 보내지 않습니다. */
 export const safeNext = (s: unknown) =>
   typeof s === "string" && /^\/(?![/\\])[^\\\s]*$/.test(s) ? s : "/";

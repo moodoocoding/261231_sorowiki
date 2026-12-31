@@ -1,15 +1,45 @@
-// 분류를 바꾸려면 name만 고치세요. slug는 주소와 저장된 문서에 쓰이므로 그대로 두어야 합니다.
+// 첫 화면의 묶음입니다. 이름, 그림, 색은 자유롭게 고치세요.
+// slug는 저장된 안내가 어느 묶음인지 가리키므로 그대로 두어야 합니다.
+// column이 같은 묶음은 같은 줄에서 위아래로 쌓입니다.
 export const CATEGORIES = [
-  { slug: "notice", name: "공지·안내", hint: "교직원에게 알리는 주요 사항" },
-  { slug: "calendar", name: "학사일정", hint: "학교 행사, 방학, 평가 일정" },
-  { slug: "curriculum", name: "교육과정·수업", hint: "교육과정 운영, 수업, 평가" },
-  { slug: "forms", name: "행정·서식", hint: "복무, 예산, 각종 신청 양식" },
-  { slug: "safety", name: "생활·안전", hint: "생활지도, 안전교육, 보건" },
-  { slug: "work", name: "업무·회의", hint: "업무분장, 회의 자료, 인수인계" },
-  { slug: "afterschool", name: "방과후·돌봄", hint: "방과후학교, 늘봄, 돌봄교실" },
-  { slug: "etc", name: "기타", hint: "다른 분류에 맞지 않는 자료" },
-] as const;
+  { slug: "school", name: "학교", icon: "🏫", color: "#f5ebe8", column: 1 },
+  { slug: "plan", name: "학교 계획", icon: "📅", color: "#e4f0fb", column: 2 },
+  { slug: "etc", name: "기타", icon: "🗂️", color: "#faf2da", column: 3 },
+  { slug: "health", name: "보건실 및 급식실", icon: "🩺", color: "#faf2da", column: 3 },
+  { slug: "sites", name: "학교 사이트", icon: "🖥️", color: "#e4f1ea", column: 4, note: "비밀번호는 여기에 적지 않아요.\n필요하면 정보 담당 선생님에게 물어보세요." },
+  { slug: "rooms", name: "특별실 예약", icon: "🔑", color: "#e4f0fb", column: 5 },
+  { slug: "class", name: "학년/학급", icon: "🎒", color: "#faf2da", column: 6 },
+  { slug: "office", name: "행정실 요청자료", icon: "🧾", color: "#f5ebe8", column: 7 },
+  { slug: "grade", name: "학년 자료실", icon: "📁", color: "#f5ebe8", column: 8 },
+] as const satisfies { slug: string; name: string; icon: string; color: string; column: number; note?: string }[];
 
-export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
-export const findCategory = (slug: string) => CATEGORIES.find((c) => c.slug === slug);
-export const categoryName = (slug: string) => findCategory(slug)?.name ?? "기타";
+export type Category = { slug: string; name: string; icon: string; color: string; column: number; note?: string };
+export const findCategory = (slug: string): Category | undefined => CATEGORIES.find((c) => c.slug === slug);
+/** 없어진 묶음에 있던 안내는 '기타'에 보여 줍니다. */
+export const categoryOf = (slug: string): Category => findCategory(slug) ?? findCategory("etc")!;
+
+/** 화면에 놓을 순서대로, 같은 칸에 쌓을 묶음끼리 모읍니다. */
+export function columns(): Category[][] {
+  const map = new Map<number, Category[]>();
+  for (const c of CATEGORIES) map.set(c.column, [...(map.get(c.column) ?? []), c]);
+  return [...map.values()];
+}
+
+/** 비어 있는 위키에 한 번에 넣는 기본 메뉴 [묶음, 그림, 이름] */
+export const STARTER_MENU: [string, string, string][] = [
+  ["school", "🏅", "학교 상징, 교표, 교가"], ["school", "📞", "교직원 연락망"], ["school", "☎️", "교내 내선번호"],
+  ["school", "🧹", "교실 배치도"], ["school", "💼", "업무 분장"], ["school", "✍️", "결재라인"], ["school", "🗒️", "학교 양식 모음"],
+  ["plan", "🗓️", "전교시간표"], ["plan", "📆", "학사일정"], ["plan", "📋", "주간업무계획"], ["plan", "📂", "공유 자료실"],
+  ["plan", "🌱", "새학기 준비 기간 안내"], ["plan", "🎵", "국악, 1인 1악기"], ["plan", "💊", "보건 수업 계획"],
+  ["plan", "💬", "상담 수업 계획"], ["plan", "🥑", "영양 수업 계획"],
+  ["etc", "🌈", "방과후 시간표"], ["etc", "🚌", "현장체험학습"], ["etc", "🗨️", "소통메신저 파일박스 설치"],
+  ["etc", "⚠️", "학교안전공제회"], ["etc", "📚", "도서로 재발급신청"], ["etc", "📲", "이로미"],
+  ["health", "🍽️", "급식실 안내"], ["health", "💛", "Wee 클래스"],
+  ["sites", "🌐", "학교 홈페이지"], ["sites", "📶", "학교 와이파이 연결하기"], ["sites", "✏️", "스쿨마스터"],
+  ["sites", "📈", "업무바로지원시스템"], ["sites", "🧩", "다채움"],
+  ["rooms", "📺", "시청각실"], ["rooms", "🧪", "과학실"], ["rooms", "💻", "컴퓨터실"], ["rooms", "📖", "도서실"],
+  ["class", "📕", "검정교과서 사이트"], ["class", "🙋", "출결, 교외체험학습"], ["class", "🏝️", "교육과정 관련"],
+  ["class", "💰", "학급 운영비"], ["class", "🪴", "환경 물품"], ["class", "🧳", "학습준비물"],
+  ["office", "🗃️", "행정실 자료"],
+  ["grade", "📄", "학부모 공개수업 지도안"], ["grade", "📄", "학기말 평가"],
+];

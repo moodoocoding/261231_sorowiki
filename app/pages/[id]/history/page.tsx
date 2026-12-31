@@ -19,7 +19,7 @@ export default async function Page({ params, searchParams }: {
   const shown = revisions.find((r) => String(r.version) === v);
   return (
     <div className="narrow">
-      <Link href={`/pages/${id}`}>문서로 돌아가기</Link>
+      <Link href={`/pages/${id}`}>안내로 돌아가기</Link>
       <h1>{page.title} 수정 이력</h1>
       <ul className="files">
         {revisions.map((r) => (
@@ -38,6 +38,7 @@ export default async function Page({ params, searchParams }: {
       {shown && (
         <section id="shown">
           <h2>{formatDateTime(shown.created_at)}의 내용: {shown.title}</h2>
+          {shown.link && <p>바깥 주소: {shown.link}</p>}
           {shown.summary && <p className="lead">{shown.summary}</p>}
           <Markdown>{shown.body}</Markdown>
         </section>
