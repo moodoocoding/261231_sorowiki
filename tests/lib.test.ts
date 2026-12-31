@@ -107,3 +107,58 @@ test("기간으로 적힌 날짜는 일정 하나로 합친다", async () => {
   assert.deepEqual(byMonth(events).map(([m, l]) => [m, l.length]), [["2027-04", 3], ["2027-06", 1], ["2027-07", 2], ["2027-10", 1]]);
   assert.equal(toEvents([d("2027-05-01", "검진 1일차"), d("2027-05-09", "검진 2일차")]).length, 2);
 });
+
+test("어수선한 본문을 찾고, 사라진 숫자를 알아챈다", async () => {
+  const { findClutter, lostNumbers } = await import("../lib/tidy.ts");
+  const good = "> [!한눈에]\n> - **대상** 3학년\n\n## 할 일\n\n1. **신청서** 내기\n\n| 월 | 일수 |\n|---|---|\n| 3월 | 22일 |";
+  assert.deepEqual(findClutter(good, []), []);
+  assert.equal(findClutter("| 3월 | 시업식(2), 선거(10), 총회(23), 검진(30) |", []).length, 1);
+  assert.equal(findClutter("> [!꼭]\n> 내용", []).length, 1);
+  assert.equal(findClutter("가".repeat(200), []).length, 1);
+  assert.equal(findClutter(Array.from({ length: 13 }, (_, i) => `- 항목 ${i}`).join("\n"), []).length, 1);
+  const dates = Array.from({ length: 9 }, (_, i) => ({ date: `2027-03-0${i + 1}`, label: "행사" }));
+  assert.equal(findClutter(dates.map((_, i) => `- 3월 ${i + 1}일 행사`).join("\n"), dates).length, 1);
+  assert.deepEqual(lostNumbers("1. 회비 12,000원\n2. 3월 2일", "회비 12000원", dates), []);
+  assert.deepEqual(lostNumbers("회비 12,000원", "회비 안내", []), ["12000"]);
+});
+
+test("차례와 화면의 소제목 번호가 맞는다", async () => {
+  const { sections } = await import("../lib/callouts.ts");
+  assert.deepEqual(sections("## 할 일\n```\n## 아님\n```\n### 작은 제목\n## **준비물**"), ["할 일", "준비물"]);
+});
+
+test("구글 시트의 제목, 안내, 표를 나누고 이번 주 탭을 고른다", async () => {
+  const g = await import("../lib/grid.ts");
+  assert.deepEqual(g.sheetRef("https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz/edit?gid=12#gid=12"), { id: "abcdefghijklmnopqrstuvwxyz", gid: "12" });
+  assert.equal(g.sheetRef("https://docs.google.com.example.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz"), null);
+  const csv = ',실습실 사용,,,,"1. 선착순\n\n2. ""준비물"" 신청"\n,주 시작일:,2026. 12. 21,,다른 반 것은 지우지 마세요,\n,,12월 21일, 12월 22일,12월 23일,\n,,월요일,화요일,수요일,\n,"1교시\n(9:00)",3-1,,,오전만 사용\n,2교시,,,,\n';
+  const raw = g.parseCsv(csv);
+  const grid = g.toGrid(raw);
+  assert.equal(grid.title, "실습실 사용");
+  assert.deepEqual(grid.notes, ['1. 선착순\n2. "준비물" 신청', "다른 반 것은 지우지 마세요", "오전만 사용"]);
+  assert.deepEqual(grid.head, [["", "12월 21일", "12월 22일", "12월 23일"], ["", "월요일", "화요일", "수요일"]]);
+  assert.deepEqual(grid.rows, [["1교시\n(9:00)", "3-1", "", ""], ["2교시", "", "", ""]]);
+  assert.equal(g.weekStart(raw), Date.UTC(2026, 11, 21));
+  const weeks = [Date.UTC(2026, 11, 14), Date.UTC(2026, 11, 21)].map((start) => ({ start }));
+  assert.equal(g.pickWeek(weeks, "2026-12-23")?.current, true);
+  assert.deepEqual(g.pickWeek(weeks, "2026-12-31"), { week: weeks[1], current: false });
+  const tabs = ["11월 1주", "12월 4주", "12월 3주", "2026년 3월 1주", "안내"].map((name, i) => ({ name, gid: String(i) }));
+  assert.equal(g.nearTabs(tabs, "2026-12-31")[0].name, "12월 4주");
+  assert.equal(g.isDay("12월 22일", "2026-12-22"), true);
+  // 요일이 없는 보통 표는 머리 한 줄
+  assert.deepEqual(g.toGrid(g.parseCsv("이름,부서,내선\n가,나,1\n다,라,2")).rows.length, 2);
+});
+
+test("원본에서 빠진 금액, 시각, 전화번호를 찾는다", async () => {
+  const { findMissing } = await import("../lib/tidy.ts");
+  assert.deepEqual(findMissing("수강료 96,000원, 09:00부터, 내선 106, 문의 000-000-0000, 20명", "내선 106으로 9:00부터 문의"), ["96000", "000-000-0000"]);
+  assert.deepEqual(findMissing("비용 18,500원", "비용은 18,500원이에요"), []);
+});
+
+test("주간 탭을 날짜 순서로 놓는다", async () => {
+  const { orderTabs } = await import("../lib/grid.ts");
+  const tabs = ["11월 4주", "12월 1주", "12월 2주", "12월 3주", "9월 1주", "10월 2주", "11월 2주", "11월 3주"].map((name) => ({ name, gid: name }));
+  const { near, all } = orderTabs(tabs, "11월 3주", "2026-11-18");
+  assert.deepEqual(near.map((t) => t.name), ["10월 2주", "11월 2주", "11월 3주", "11월 4주", "12월 1주"]);
+  assert.equal(all[0].name, "9월 1주");
+});

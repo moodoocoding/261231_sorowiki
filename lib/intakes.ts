@@ -2,10 +2,11 @@ import "server-only";
 import { query, tx } from "./db.ts";
 import { removeFiles, type StoredFile } from "./files.ts";
 import { firstEmoji, isValidDate, parseTags } from "./format.ts";
-import { merge, organize } from "./organizer.ts";
+import { merge, organize, tidy } from "./organizer.ts";
 import { createPage, getPage, listPages, updatePage, type PageInput } from "./pages.ts";
 import { screen } from "./privacy.ts";
 import { readSources, UserError } from "./sources.ts";
+import { findClutter, findMissing, lostNumbers } from "./tidy.ts";
 
 /** AI가 만든 초안. pageId가 있으면 그 안내의 version을 고칩니다. */
 export type IntakeDraft = { input: PageInput; pageId: number | null; version: number; reasons: string[] };
@@ -101,7 +102,16 @@ async function work(job: Intake) {
   const target = item && (await getPage(item.id));
   const result = target && !item.empty ? await merge(blocks, hint, target, signal) : out;
 
-  const body = result.body.trim().replace(/^# .*\n+/, "");
+  const clean = (s: string) => s.trim().replace(/^# .*\n+/, "");
+  let body = clean(result.body);
+  const clutter = findClutter(body, result.dates);
+  const source = blocks.map((b) => (b.type === "input_text" ? b.text : "")).join("\n");
+  const missing = findMissing(source, `${result.summary}\n${body}`);
+  if (clutter.length || missing.length) {
+    // 다듬기에 실패하거나 숫자가 사라지면 처음 글을 그대로 씁니다.
+    const next = await tidy(blocks, { summary: result.summary, body, dates: result.dates }, clutter, missing, signal).then(clean, (e) => { console.error("다듬기 실패", job.id, e); return ""; });
+    if (next && findClutter(next, result.dates).length + findMissing(source, `${result.summary}\n${next}`).length < clutter.length + missing.length && !lostNumbers(body, next, result.dates).length) body = next;
+  }
   const input: PageInput = {
     title: target?.title ?? (out.title.trim().slice(0, 200) || files[0].name),
     icon: target?.icon || firstEmoji(out.icon),

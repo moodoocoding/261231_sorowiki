@@ -2,12 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { dropIntake, redoIntake } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
+import { DateCards, Schedule } from "@/components/Schedule.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
 import { PageForm } from "@/components/PageForm.tsx";
 import { requireEditor } from "@/lib/auth.ts";
 import { categoryOf } from "@/lib/categories.ts";
 import { formatSize, parseId } from "@/lib/format.ts";
 import { getIntake, intakeFiles } from "@/lib/intakes.ts";
+import { SCHEDULE_MIN } from "@/lib/schedule.ts";
 import { inlineType } from "@/lib/upload.ts";
 
 export const metadata = { title: "정리한 내용 확인" };
@@ -34,6 +36,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </ul>
       <h2>정리한 내용</h2>
       <p className="lead">{input.summary}</p>
+      {input.dates.length >= SCHEDULE_MIN ? <Schedule dates={input.dates} /> : input.dates.length > 0 && <DateCards dates={input.dates} />}
       <Markdown>{input.body}</Markdown>
       <h2>고치고 올리기</h2>
       <PageForm draft={{ ...input, id: pageId ?? undefined, version, intake: id }} />

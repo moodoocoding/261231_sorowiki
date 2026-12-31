@@ -49,3 +49,18 @@ export function Schedule({ dates }: { dates: KeyDate[] }) {
     </section>
   );
 }
+
+/** 날짜가 몇 개뿐일 때 */
+export function DateCards({ dates }: { dates: KeyDate[] }) {
+  const now = today();
+  return (
+    <ul className="dates" aria-label="주요 날짜">
+      {toEvents(dates).map((e, i, all) => (
+        <li key={i} className={(e.end ?? e.start) < now ? "past" : undefined}>
+          <b>{e.start.slice(0, 4) !== (all[i - 1]?.start ?? now).slice(0, 4) && `${e.start.slice(0, 4)}년 `}{formatDay(e.start)}{e.end && ` ~ ${formatDay(e.end)}`}</b>
+          <span>{e.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

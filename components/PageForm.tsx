@@ -3,7 +3,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { savePage } from "@/app/actions.ts";
 import { Markdown } from "@/components/Markdown.tsx";
-import { CALLOUTS } from "@/lib/callouts.ts";
+import { BLOCKS, CALLOUTS } from "@/lib/callouts.ts";
 import { CATEGORIES } from "@/lib/categories.ts";
 import type { KeyDate } from "@/lib/format.ts";
 
@@ -21,6 +21,7 @@ const TOOLS: { label: string; before: string; after?: string; line?: boolean; sa
   { label: "표", before: "\n| 구분 | 내용 |\n| --- | --- |\n| ", after: " |  |\n", sample: "항목" },
   { label: "링크", before: "[", after: "](https://)", sample: "링크 이름" },
   { label: "안내 연결", before: "[[", after: "]]", sample: "안내 제목" },
+  ...Object.keys(BLOCKS).map((name) => ({ label: name, before: `\n> [!${name}]\n> - **`, after: "** 내용\n\n", sample: name === "문답" ? "질문" : "이름" })),
   ...Object.keys(CALLOUTS).map((name) => ({ label: `${name} 상자`, before: `\n> [!${name}]\n> `, after: "\n\n", sample: "내용" })),
 ];
 
@@ -78,7 +79,7 @@ export function PageForm({ draft }: { draft: Draft }) {
       <div>
         <label htmlFor="link">바깥 주소</label>
         <input id="link" name="link" inputMode="url" defaultValue={draft.link} placeholder="https://docs.google.com/..." />
-        <p className="hint">구글 시트나 다른 사이트 주소를 넣으면, 첫 화면에서 누를 때 바로 그 페이지가 열려요. 글로 된 안내라면 비워 두세요.</p>
+        <p className="hint">구글 시트 주소를 넣으면 시트 내용이 위키 화면에 그대로 나오고, 시트를 고치면 함께 바뀌어요. 다른 사이트 주소는 첫 화면에서 누를 때 바로 열려요. 글로 된 안내라면 비워 두세요.</p>
       </div>
       <div><label htmlFor="summary">한 줄 요약</label><input id="summary" name="summary" defaultValue={draft.summary} maxLength={500} placeholder="제목 아래와 검색 결과에 보여요" /></div>
       <fieldset>

@@ -3,23 +3,26 @@ import { notFound } from "next/navigation";
 import { deleteFile, trashPage } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
-import { Schedule } from "@/components/Schedule.tsx";
+import { Sheet } from "@/components/Sheet.tsx";
+import { DateCards, Schedule } from "@/components/Schedule.tsx";
 import { Uploader } from "@/components/Uploader.tsx";
 import { getRole, requireViewer } from "@/lib/auth.ts";
 import { categoryOf } from "@/lib/categories.ts";
-import { formatDateTime, formatDay, formatSize, linkWikiTitles, parseId } from "@/lib/format.ts";
+import { formatDateTime, formatSize, linkWikiTitles, parseId } from "@/lib/format.ts";
 import { getPage, listFiles, listPages } from "@/lib/pages.ts";
 import { SCHEDULE_MIN } from "@/lib/schedule.ts";
+import { sheetRef } from "@/lib/grid.ts";
+import { readSheet } from "@/lib/sheet.ts";
 import { inlineType } from "@/lib/upload.ts";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props) {
   const id = parseId((await params).id);
   return { title: id && (await getRole()) ? (await getPage(id))?.title : undefined };
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const id = parseId((await params).id);
   if (!id) notFound();
   const editor = (await requireViewer(`/pages/${id}`)) === "editor";
@@ -28,9 +31,12 @@ export default async function Page({ params }: Props) {
   const category = categoryOf(page.category);
   const siblings = all.filter((p) => p.id !== id && !p.link && categoryOf(p.category).slug === category.slug);
   const empty = !page.body && !page.link && !page.summary && !page.dates.length && !files.length;
+  const ref = sheetRef(page.link);
+  const { tab } = await searchParams;
+  const view = ref && (await readSheet(ref, typeof tab === "string" ? tab : undefined));
   const calendar = page.dates.length >= SCHEDULE_MIN;
   return (
-    <article className={calendar ? "wide" : "narrow"}>
+    <article className={calendar || ref ? "wide" : "narrow"}>
       <div className="crumb"><Link href="/">홈</Link><Link href={`/category/${category.slug}`}>{category.name}</Link><b>{page.title}</b></div>
       <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
       <div className="meta">
@@ -46,16 +52,15 @@ export default async function Page({ params }: Props) {
           </form>
         </div>
       )}
-      {page.link && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
+      {page.link && !ref && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
+      {ref && <Sheet view={view} link={page.link} page={id} />}
       {calendar && <Schedule dates={page.dates} />}
       {page.dates.length > 0 && !calendar && (
-        <ul className="dates">
-          {page.dates.map((d, i) => <li key={i}><b>{d.date.slice(0, 4)}년 {formatDay(d.date)}</b> {d.label}</li>)}
-        </ul>
+        <DateCards dates={page.dates} />
       )}
-      {page.body && <Markdown>{linkWikiTitles(page.body, all)}</Markdown>}
+      {page.body && <Markdown toc>{linkWikiTitles(page.body, all)}</Markdown>}
       {page.tags.length > 0 && (
         <div className="tags">{page.tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link>)}</div>
       )}
