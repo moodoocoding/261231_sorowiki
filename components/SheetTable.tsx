@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveCell } from "@/app/actions.ts";
-import { CellDialog, MyClassDialog } from "@/components/CellDialog.tsx";
+import { CellDialog } from "@/components/CellDialog.tsx";
 import { parseBooking, periodOf } from "@/lib/booking.ts";
 import { dateOf, shortDay, type Grid } from "@/lib/grid.ts";
 
@@ -14,7 +14,7 @@ function Cell({ text }: { text: string }) {
   return <>{nbsp(first)}{more && <small>{nbsp(more)}</small>}</>;
 }
 
-type Editing = { r: number; c: number; old: string; error: string };
+type Editing = { r: number; c: number; anchor: HTMLElement; old: string; error: string };
 type Saved = { value: string; before: string; until: number };
 const MINE = "my-class";
 
@@ -31,7 +31,6 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
   const [done, setDone] = useState("");
   const [saving, start] = useTransition();
   const [mine, setMine] = useState("");
-  const [asking, setAsking] = useState(false);
   const [now, setNow] = useState<{ date: string; min: number } | null>(null);
   useEffect(() => {
     try { setMine(localStorage.getItem(MINE) ?? ""); } catch { /* 저장소가 막힌 브라우저 */ }
@@ -39,9 +38,10 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
     const timer = setInterval(() => setNow(clock()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  // 마지막으로 신청한 반을 이 기기에 기억해 다음 신청 때 미리 채웁니다.
   const remember = (cls: string) => {
     setMine(cls);
-    try { if (cls) localStorage.setItem(MINE, cls); else localStorage.removeItem(MINE); } catch { /* 기억하지 못해도 쓸 수 있습니다 */ }
+    try { localStorage.setItem(MINE, cls); } catch { /* 기억하지 못해도 쓸 수 있습니다 */ }
   };
 
   const dates = grid.head[0].map((h) => dateOf(h, today));
@@ -84,7 +84,7 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
   const free = (c: number) => grid.rows.filter((_, r) => !show(r, c) && !past(r, c)).length;
   const live = (r: number) => Boolean(room && now && dates.includes(now.date) && periods[r] && periods[r]!.start <= now.min && now.min < periods[r]!.end);
   const nextOf = (r: number, c: number) => (room && r + 1 < grid.rows.length && !show(r + 1, c) ? `${label(r + 1)} ${hours(r + 1)}`.trim() : "");
-  const open = (r: number, c: number) => { setDone(""); setEditing({ r, c, old: show(r, c), error: "" }); };
+  const open = (r: number, c: number, anchor: HTMLElement) => { setDone(""); setEditing({ r, c, anchor, old: show(r, c), error: "" }); };
 
   const save = (value: string, both: boolean) => start(async () => {
     if (!editing) return;
@@ -99,7 +99,7 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
     const res = await put(r, old);
     if ("error" in res) return setEditing({ ...editing, error: res.error, old: "now" in res && res.now !== undefined ? res.now : old });
     const who = room && value ? parseBooking(value)?.cls : "";
-    if (who && !mine) remember(who);
+    if (who && !old) remember(who);
     const at = `${day(c)} ${label(r)}`;
     const second = both ? await put(r + 1, "") : null;
     setDone(second && "error" in second ? `${at}만 신청했어요. ${label(r + 1)}: ${second.error}`
@@ -113,7 +113,6 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
       <div className="sheet-bar">
         {bar}
         <div className="side">
-          {room && <button type="button" className="btn mine-pick" onClick={() => setAsking(true)}>우리 반{mine ? <b>{mine}</b> : " 고르기"}</button>}
           {menu}
         </div>
       </div>
@@ -139,7 +138,7 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
                 return (
                   <td key={c} className={cls(text && "on", room && text && !who && "memo", who && who === mine && "mine", days[c] && "today", canEdit && "can", past(r, c) && "past", hide(c))}>
                     {canEdit
-                      ? <button type="button" title={text || undefined} aria-label={`${day(c)} ${label(r)}, ${text || "비어 있음"}${who && who === mine ? ", 우리 반" : ""}, ${text ? "보기" : room ? "신청" : "쓰기"}`} onClick={() => open(r, c)}>{text ? <Cell text={text} /> : <span className="plus">+<span> {room ? "신청" : "쓰기"}</span></span>}</button>
+                      ? <button type="button" title={text || undefined} aria-label={`${day(c)} ${label(r)}, ${text || "비어 있음"}${who && who === mine ? ", 우리 반" : ""}, ${text ? "보기" : room ? "신청" : "쓰기"}`} onClick={(e) => open(r, c, e.currentTarget)}>{text ? <Cell text={text} /> : <span className="plus">+<span> {room ? "신청" : "쓰기"}</span></span>}</button>
                       : <Cell text={text} />}
                   </td>
                 );
@@ -148,9 +147,8 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
           </tbody>
         </table>
       </div>
-      {editing && <CellDialog key={key(editing.r, editing.c)} title={`${day(editing.c)} ${label(editing.r)}`} sub={hours(editing.r)} old={editing.old} error={editing.error} saving={saving} booking={room} mine={mine}
+      {editing && <CellDialog key={key(editing.r, editing.c)} title={`${day(editing.c)} ${label(editing.r)}`} sub={hours(editing.r)} anchor={editing.anchor} old={editing.old} error={editing.error} saving={saving} booking={room} mine={mine}
         next={nextOf(editing.r, editing.c)} onSave={save} onClose={() => setEditing(null)} />}
-      {asking && <MyClassDialog mine={mine} onPick={(c) => { remember(c); setAsking(false); }} onClose={() => setAsking(false)} />}
     </>
   );
 }
