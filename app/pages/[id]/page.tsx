@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteFile, pinPage, trashPage } from "@/app/actions.ts";
 import { ConfirmButton } from "@/components/ConfirmButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
-import { Sheet } from "@/components/Sheet.tsx";
+import { Sheet, SheetMenu } from "@/components/Sheet.tsx";
 import { DateCards, Schedule } from "@/components/Schedule.tsx";
 import { Uploader } from "@/components/Uploader.tsx";
 import { getRole, requireViewer } from "@/lib/auth.ts";
@@ -36,35 +36,49 @@ export default async function Page({ params, searchParams }: Props) {
   const { tab } = await searchParams;
   const [view, script] = ref ? await Promise.all([readSheet(ref, typeof tab === "string" ? tab : undefined), getScript(ref.id)]) : [null];
   const pinned = all.some((p) => p.id === id && p.pinned), full = !pinned && all.filter((p) => p.pinned).length >= PIN_MAX;
+  const tools = editor && (
+    <>
+      {!empty && (
+        <form action={pinPage}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="on" value={pinned ? "0" : "1"} />
+          <button className="btn" disabled={full}>{pinned ? "첫 화면에서 내리기" : full ? `첫 화면 바로가기 ${PIN_MAX}개가 다 찼어요` : "첫 화면에 고정"}</button>
+        </form>
+      )}
+      <form action={trashPage}>
+        <input type="hidden" name="id" value={id} />
+        <ConfirmButton className="btn danger" message="이 안내를 휴지통으로 옮길까요?">지우기</ConfirmButton>
+      </form>
+    </>
+  );
   const calendar = page.dates.length >= SCHEDULE_MIN;
   return (
     <article className={calendar || ref ? "wide" : "narrow"}>
       <div className="crumb"><Link href="/">홈</Link><Link className="tag" style={{ background: category.color }} href={`/category/${category.slug}`}><span aria-hidden="true">{category.icon}</span> {category.name}</Link><b>{page.title}</b></div>
-      <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
-      <div className="meta">
+      <div className={ref ? "head" : undefined}>
+        <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
+        {ref && (
+          <SheetMenu link={page.link} gid={view?.gid} page={id} editor={editor} connected={Boolean(script?.url)}>
+            <Link href={`/pages/${id}/history`}>수정 이력</Link>
+            {editor && <Link href={`/pages/${id}/edit`}>안내 고치기</Link>}
+            {tools}
+          </SheetMenu>
+        )}
+      </div>
+      {!ref && <div className="meta">
         <span>{formatDateTime(page.updated_at)} 수정</span>
         <Link href={`/pages/${id}/history`}>수정 이력</Link>
-      </div>
-      {editor && (
+      </div>}
+      {editor && !ref && (
         <div className="row toolbar">
           <Link className="btn primary" href={`/pages/${id}/edit`}>고치기</Link>
-          {!empty && (
-            <form action={pinPage}>
-              <input type="hidden" name="id" value={id} />
-              <input type="hidden" name="on" value={pinned ? "0" : "1"} />
-              <button className="btn" disabled={full}>{pinned ? "첫 화면에서 내리기" : full ? `첫 화면 바로가기 ${PIN_MAX}개가 다 찼어요` : "첫 화면에 고정"}</button>
-            </form>
-          )}
-          <form action={trashPage}>
-            <input type="hidden" name="id" value={id} />
-            <ConfirmButton className="btn danger" message="이 안내를 휴지통으로 옮길까요?">지우기</ConfirmButton>
-          </form>
+          {tools}
         </div>
       )}
       {page.link && !ref && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
-      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} verb={category.slug === "rooms" ? "신청" : "쓰기"} />}
+      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} verb={category.slug === "rooms" ? "신청" : "쓰기"} color={category.color} />}
       {calendar && <Schedule dates={page.dates} />}
       {page.dates.length > 0 && !calendar && (
         <DateCards dates={page.dates} />
@@ -73,7 +87,7 @@ export default async function Page({ params, searchParams }: Props) {
       {page.tags.length > 0 && (
         <div className="tags">{page.tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link>)}</div>
       )}
-      {(files.length > 0 || editor) && <h2>첨부 파일</h2>}
+      {(files.length > 0 || (editor && !ref)) && <h2>첨부 파일</h2>}
       {files.length > 0 && (
         <ul className="files">
           {files.map((f) => (
@@ -91,8 +105,8 @@ export default async function Page({ params, searchParams }: Props) {
           ))}
         </ul>
       )}
-      {editor && <Uploader pageId={id} />}
-      {siblings.length > 0 && (
+      {editor && (ref && !files.length ? <details className="attach"><summary>파일 붙이기</summary><Uploader pageId={id} /></details> : <Uploader pageId={id} />)}
+      {!ref && siblings.length > 0 && (
         <>
           <h2>같은 묶음의 다른 안내</h2>
           <div className="siblings">{siblings.map((p) => <Link key={p.id} href={`/pages/${p.id}`}>{p.icon || "📄"} {p.title}</Link>)}</div>

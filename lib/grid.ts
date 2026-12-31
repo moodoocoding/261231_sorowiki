@@ -68,13 +68,13 @@ export function guessWeek(name: string, today: string) {
   return starts.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
 }
 
-/** 주간 탭은 날짜 순서로, 지금 탭 앞뒤 두 개씩만 먼저 보여 줍니다. */
-export function orderTabs(tabs: Tab[], gid: string, today: string) {
+/** 주간 탭은 날짜 순서로 놓고, 주가 아닌 탭은 따로 모읍니다. */
+export function sortTabs(tabs: Tab[], today: string) {
   const week = new Map(tabs.map((t) => [t.gid, guessWeek(t.name, today)]));
-  if (tabs.length < 8 || week.get(gid) == null) return { near: tabs, all: [] };
-  const all = tabs.filter((t) => week.get(t.gid) != null).sort((a, b) => week.get(a.gid)! - week.get(b.gid)!);
-  const at = all.findIndex((t) => t.gid === gid);
-  return { near: all.slice(Math.max(0, at - 2), at + 3), all: [...all, ...tabs.filter((t) => week.get(t.gid) == null)] };
+  return {
+    weeks: tabs.filter((t) => week.get(t.gid) != null).sort((a, b) => week.get(a.gid)! - week.get(b.gid)!),
+    others: tabs.filter((t) => week.get(t.gid) == null),
+  };
 }
 
 /** 오늘과 가까운 주간 탭. 이름만으로는 한 주쯤 어긋날 수 있어 몇 개를 골라 안의 날짜로 확인합니다. */
@@ -102,3 +102,10 @@ export const isDay = (cell: string, today: string) => {
   const m = /^(\d{1,2})(?:월 ?|[/.] ?)(\d{1,2})일?\.?$/.exec(cell);
   return Boolean(m) && Number(m![1]) === Number(today.slice(5, 7)) && Number(m![2]) === Number(today.slice(8));
 };
+
+const WEEKDAYS = "일월화수목금토";
+/** 날짜 머리("12월 28일" + "월요일")를 "월 28"로 짧게 씁니다. 날짜가 아니면 null */
+export function shortDay(date: string, name = "") {
+  const m = /^(\d{1,2})(?:월 ?|[/.] ?)(\d{1,2})일?\.?$/.exec(date);
+  return m ? { day: Number(m[2]), name: WEEKDAYS.includes(name[0]) ? name[0] : "" } : null;
+}

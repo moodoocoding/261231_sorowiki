@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveCell } from "@/app/actions.ts";
-import type { Grid } from "@/lib/grid.ts";
+import { shortDay, type Grid } from "@/lib/grid.ts";
 
 function Cell({ text }: { text: string }) {
   // "3-1 단원 이름"처럼 반으로 시작하면 반을 앞세웁니다.
@@ -22,7 +22,16 @@ export function SheetTable({ grid, days, page, gid, canEdit, verb }: { grid: Gri
   const open = editing !== null;
   useEffect(() => { if (open) dialog.current?.showModal(); }, [open]);
 
-  // 화면이 좁으면 오늘 요일이 바로 보이게 옆으로 옮깁니다.
+  // 주간 표는 휴대전화에서 하루씩 봅니다. 고르기 전에는 오늘, 오늘이 없으면 첫 요일입니다.
+  const short = grid.head[0].map((h, i) => shortDay(h, grid.head[1]?.[i]));
+  const dated = short.flatMap((d, i) => (d && i > 0 ? [i] : []));
+  const weekly = dated.length >= 3 && dated.length <= 7;
+  const [pick, setPick] = useState({ gid: "", c: 0 });
+  const chosen = pick.gid === gid ? pick.c : days.indexOf(true) > 0 ? days.indexOf(true) : dated[0];
+  const hide = (c: number) => (weekly && c > 0 && c !== chosen ? "other" : "");
+  const cls = (...names: (string | false)[]) => names.filter(Boolean).join(" ") || undefined;
+
+  // 주간 표가 아니면, 화면이 좁을 때 오늘 요일이 바로 보이게 옆으로 옮깁니다.
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = scroll.current, th = box?.querySelector<HTMLElement>("thead .today"), side = box?.querySelector<HTMLElement>("thead th");
@@ -53,16 +62,23 @@ export function SheetTable({ grid, days, page, gid, canEdit, verb }: { grid: Gri
   return (
     <>
       <p className="saved" role="status">{done}</p>
-      <div className="scroll" ref={scroll}>
+      {weekly && (
+        <div className="day-tabs" role="group" aria-label="요일 고르기">
+          {dated.map((c) => <button type="button" key={c} aria-pressed={c === chosen} aria-label={day(c)} onClick={() => setPick({ gid, c })}><small>{short[c]!.name || "\u00a0"}</small>{short[c]!.day}{days[c] && <i>오늘</i>}</button>)}
+        </div>
+      )}
+      <div className={weekly ? "scroll weekly" : "scroll"} ref={scroll}>
         <table>
-          <thead><tr>{grid.head[0].map((c, i) => <th key={i} className={days[i] ? "today" : undefined}>{c}{grid.head[1]?.[i] && <small>{grid.head[1][i]}</small>}</th>)}</tr></thead>
+          <thead><tr>{grid.head[0].map((c, i) => <th key={i} className={cls(days[i] && "today", hide(i))}>{weekly && short[i]
+            ? <span aria-label={day(i)}><small>{short[i]!.name}</small> {short[i]!.day}{days[i] && <i>오늘</i>}</span>
+            : <>{c}{grid.head[1]?.[i] && <small>{grid.head[1][i]}</small>}</>}</th>)}</tr></thead>
           <tbody>
             {grid.rows.map((row, r) => (
               <tr key={grid.at[r]}>{row.map((_, c) => {
                 if (c === 0) return <th key={c} scope="row"><Cell text={row[0]} /></th>;
                 const text = show(r, c);
                 return (
-                  <td key={c} className={[text && "on", days[c] && "today", canEdit && "can"].filter(Boolean).join(" ") || undefined}>
+                  <td key={c} className={cls(text && "on", days[c] && "today", canEdit && "can", hide(c))}>
                     {canEdit
                       ? <button type="button" aria-label={`${day(c)} ${label(r)}, ${text || "비어 있음"}, 고치기`} onClick={() => { setDone(""); setEditing({ r, c, old: text, value: text, error: "" }); }}>{text ? <Cell text={text} /> : <span className="plus">+<span> {verb}</span></span>}</button>
                       : <Cell text={text} />}

@@ -159,9 +159,12 @@ test("원본에서 빠진 금액, 시각, 전화번호를 찾는다", async () =
 });
 
 test("주간 탭을 날짜 순서로 놓는다", async () => {
-  const { orderTabs } = await import("../lib/grid.ts");
-  const tabs = ["11월 4주", "12월 1주", "12월 2주", "12월 3주", "9월 1주", "10월 2주", "11월 2주", "11월 3주"].map((name) => ({ name, gid: name }));
-  const { near, all } = orderTabs(tabs, "11월 3주", "2026-11-18");
-  assert.deepEqual(near.map((t) => t.name), ["10월 2주", "11월 2주", "11월 3주", "11월 4주", "12월 1주"]);
-  assert.equal(all[0].name, "9월 1주");
+  const { shortDay, sortTabs } = await import("../lib/grid.ts");
+  const tabs = ["11월 4주", "안내", "12월 1주", "9월 1주", "10월 2주", "11월 3주"].map((name) => ({ name, gid: name }));
+  const { weeks, others } = sortTabs(tabs, "2026-11-18");
+  assert.deepEqual(weeks.map((t) => t.name), ["9월 1주", "10월 2주", "11월 3주", "11월 4주", "12월 1주"]);
+  assert.deepEqual(others.map((t) => t.name), ["안내"]);
+  assert.deepEqual(shortDay("12월 28일", "월요일"), { day: 28, name: "월" });
+  assert.deepEqual(shortDay("12/28"), { day: 28, name: "" });
+  assert.equal(shortDay("담당자"), null);
 });
