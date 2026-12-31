@@ -13,22 +13,29 @@ export type Draft = {
   intake?: number;
   title: string; icon: string; link: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
 };
-const TOOLS: { label: string; before: string; after?: string; line?: boolean; sample: string }[] = [
+type Tool = { label: string; before: string; after?: string; line?: boolean; sample: string };
+const TOOLS: Tool[] = [
   { label: "제목", before: "## ", line: true, sample: "소제목" },
   { label: "굵게", before: "**", after: "**", sample: "강조할 내용" },
   { label: "목록", before: "- ", line: true, sample: "항목" },
-  { label: "단계", before: "1. ", line: true, sample: "할 일" },
   { label: "표", before: "\n| 구분 | 내용 |\n| --- | --- |\n| ", after: " |  |\n", sample: "항목" },
   { label: "링크", before: "[", after: "](https://)", sample: "링크 이름" },
-  { label: "안내 연결", before: "[[", after: "]]", sample: "안내 제목" },
-  ...Object.keys(BLOCKS).map((name) => ({ label: name, before: `\n> [!${name}]\n> - **`, after: "** 내용\n\n", sample: name === "문답" ? "질문" : "이름" })),
-  ...Object.keys(CALLOUTS).map((name) => ({ label: `${name} 상자`, before: `\n> [!${name}]\n> `, after: "\n\n", sample: "내용" })),
+];
+/** 가끔 쓰는 것은 "더 넣기"에 모아 둡니다. */
+const MORE: { name: string; tools: Tool[] }[] = [
+  { name: "글", tools: [
+    { label: "단계", before: "1. ", line: true, sample: "할 일" },
+    { label: "안내 연결", before: "[[", after: "]]", sample: "안내 제목" },
+  ] },
+  { name: "묶어서 보여 주기", tools: Object.keys(BLOCKS).map((name) => ({ label: name, before: `\n> [!${name}]\n> - **`, after: "** 내용\n\n", sample: name === "문답" ? "질문" : "이름" })) },
+  { name: "색깔 상자", tools: Object.keys(CALLOUTS).map((name) => ({ label: `${name} 상자`, before: `\n> [!${name}]\n> `, after: "\n\n", sample: "내용" })) },
 ];
 
 export function PageForm({ draft }: { draft: Draft }) {
   const [state, action, pending] = useActionState(savePage, null);
   const [body, setBody] = useState(draft.body);
   const [preview, setPreview] = useState(false);
+  const [more, setMore] = useState(false);
   const [dates, setDates] = useState(() => draft.dates.map((d, key) => ({ ...d, key })));
   const nextKey = useRef(draft.dates.length);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -40,7 +47,7 @@ export function PageForm({ draft }: { draft: Draft }) {
     return () => removeEventListener("beforeunload", warn);
   }, []);
 
-  function insert(t: (typeof TOOLS)[number]) {
+  function insert(t: Tool) {
     const el = area.current!;
     const { selectionStart: s, selectionEnd: e } = el;
     const picked = body.slice(s, e) || t.sample;
@@ -51,6 +58,8 @@ export function PageForm({ draft }: { draft: Draft }) {
     dirty.current = true;
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(start, start + middle.length); });
   }
+
+  const tool = (t: Tool) => <button type="button" className="btn" key={t.label} disabled={preview} onClick={() => insert(t)}>{t.label}</button>;
 
   return (
     // action 속성 대신 onSubmit을 써야 저장에 실패해도 입력한 내용이 지워지지 않습니다.
@@ -97,9 +106,15 @@ export function PageForm({ draft }: { draft: Draft }) {
       <div>
         <label htmlFor="body">본문</label>
         <div className="tools">
-          {TOOLS.map((t) => <button type="button" className="btn" key={t.label} disabled={preview} onClick={() => insert(t)}>{t.label}</button>)}
-          <button type="button" className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>미리보기</button>
+          {TOOLS.map(tool)}
+          <button type="button" className="btn" aria-expanded={more} disabled={preview} onClick={() => setMore(!more)}>더 넣기 {more ? "▴" : "▾"}</button>
+          <button type="button" className="btn look" aria-pressed={preview} onClick={() => setPreview(!preview)}>미리보기</button>
         </div>
+        {more && !preview && (
+          <div className="more">
+            {MORE.map((g) => <div key={g.name} role="group" aria-label={g.name}><span>{g.name}</span><div className="tools">{g.tools.map(tool)}</div></div>)}
+          </div>
+        )}
         {preview && <div className="preview"><Markdown>{body || "내용이 없습니다."}</Markdown></div>}
         <textarea id="body" name="body" ref={area} rows={18} hidden={preview} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>

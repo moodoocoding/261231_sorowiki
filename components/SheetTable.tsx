@@ -13,7 +13,7 @@ type Editing = { r: number; c: number; old: string; value: string; error: string
 type Saved = { value: string; before: string; until: number };
 
 /** 칸을 누르면 바로 쓰고, 저장하면 구글 시트에 들어갑니다. */
-export function SheetTable({ grid, days, page, gid, canEdit }: { grid: Grid; days: boolean[]; page: number; gid: string; canEdit: boolean }) {
+export function SheetTable({ grid, days, page, gid, canEdit, verb }: { grid: Grid; days: boolean[]; page: number; gid: string; canEdit: boolean; verb: string }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saved, setSaved] = useState<Record<string, Saved>>({});
   const [done, setDone] = useState("");
@@ -64,7 +64,7 @@ export function SheetTable({ grid, days, page, gid, canEdit }: { grid: Grid; day
                 return (
                   <td key={c} className={[text && "on", days[c] && "today", canEdit && "can"].filter(Boolean).join(" ") || undefined}>
                     {canEdit
-                      ? <button type="button" aria-label={`${day(c)} ${label(r)}, ${text || "비어 있음"}, 고치기`} onClick={() => { setDone(""); setEditing({ r, c, old: text, value: text, error: "" }); }}>{text ? <Cell text={text} /> : <span className="plus">+</span>}</button>
+                      ? <button type="button" aria-label={`${day(c)} ${label(r)}, ${text || "비어 있음"}, 고치기`} onClick={() => { setDone(""); setEditing({ r, c, old: text, value: text, error: "" }); }}>{text ? <Cell text={text} /> : <span className="plus">+<span> {verb}</span></span>}</button>
                       : <Cell text={text} />}
                   </td>
                 );

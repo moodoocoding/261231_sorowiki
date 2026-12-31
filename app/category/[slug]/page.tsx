@@ -17,7 +17,7 @@ export default async function Page({ params }: Props) {
   return (
     <div className="narrow">
       <div className="crumb"><Link href="/">홈</Link><b>{category.name}</b></div>
-      <h1><span aria-hidden="true">{category.icon}</span> {category.name}</h1>
+      <h1 className="band" style={{ background: category.color }}><span aria-hidden="true">{category.icon}</span> {category.name}</h1>
       <ul className="rows">
         {pages.map((p, i) => (
           <li key={p.id}>

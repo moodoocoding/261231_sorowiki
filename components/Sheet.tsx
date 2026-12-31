@@ -5,7 +5,7 @@ import { today } from "@/lib/format.ts";
 import { isDay, orderTabs, sheetRef, type Tab } from "@/lib/grid.ts";
 import type { SheetView } from "@/lib/sheet.ts";
 
-export function Sheet({ view, link, page, editor, connected }: { view: SheetView | null; link: string; page: number; editor: boolean; connected: boolean }) {
+export function Sheet({ view, link, page, editor, connected, verb }: { view: SheetView | null; link: string; page: number; editor: boolean; connected: boolean; verb: string }) {
   const ref = sheetRef(link);
   if (!view || !ref) return <div className="wait"><p>구글 시트를 읽지 못했어요. 시트의 공유 설정이 “링크가 있는 모든 사용자”인지 확인해 주세요.</p><a className="btn" href={link} target="_blank" rel="noopener noreferrer">구글 시트 열기 ↗</a></div>;
   const { grid, tabs, gid, current } = view;
@@ -31,7 +31,7 @@ export function Sheet({ view, link, page, editor, connected }: { view: SheetView
         </nav>
       )}
       {grid.notes.length > 0 && <div className="box info">{grid.notes.map((n) => <p key={n}>{n}</p>)}</div>}
-      {grid.head.length > 0 && <SheetTable grid={grid} days={days} page={page} gid={gid} canEdit={connected} />}
+      {grid.head.length > 0 && <SheetTable grid={grid} days={days} page={page} gid={gid} canEdit={connected} verb={verb} />}
     </section>
   );
 }

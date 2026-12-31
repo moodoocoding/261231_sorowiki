@@ -1,16 +1,17 @@
 // 첫 화면의 묶음입니다. 이름, 그림, 색은 자유롭게 고치세요.
 // slug는 저장된 안내가 어느 묶음인지 가리키므로 그대로 두어야 합니다.
+// 색은 묶음을 알아보는 표시라서 서로 겹치지 않게 합니다. 첫 화면과 안내 화면에 똑같이 쓰입니다.
 // column이 같은 묶음은 같은 줄에서 위아래로 쌓입니다.
 export const CATEGORIES = [
-  { slug: "school", name: "학교", icon: "🏫", color: "#f5ebe8", column: 1 },
-  { slug: "plan", name: "학교 계획", icon: "📅", color: "#e4f0fb", column: 2 },
-  { slug: "etc", name: "기타", icon: "🗂️", color: "#faf2da", column: 3 },
-  { slug: "health", name: "보건실 및 급식실", icon: "🩺", color: "#faf2da", column: 3 },
-  { slug: "sites", name: "학교 사이트", icon: "🖥️", color: "#e4f1ea", column: 4, note: "비밀번호는 여기에 적지 않아요.\n필요하면 정보 담당 선생님에게 물어보세요." },
-  { slug: "rooms", name: "특별실 예약", icon: "🔑", color: "#e4f0fb", column: 5 },
-  { slug: "class", name: "학년/학급", icon: "🎒", color: "#faf2da", column: 6 },
-  { slug: "office", name: "행정실 요청자료", icon: "🧾", color: "#f5ebe8", column: 7 },
-  { slug: "grade", name: "학년 자료실", icon: "📁", color: "#f5ebe8", column: 8 },
+  { slug: "school", name: "학교", icon: "🏫", color: "#fde6d8", column: 1 },
+  { slug: "plan", name: "학교 계획", icon: "📅", color: "#dcebfb", column: 2 },
+  { slug: "etc", name: "기타", icon: "🗂️", color: "#ece9e2", column: 3 },
+  { slug: "health", name: "보건실 및 급식실", icon: "🩺", color: "#fbe0e6", column: 3 },
+  { slug: "sites", name: "학교 사이트", icon: "🖥️", color: "#d9f2e3", column: 4, note: "비밀번호는 여기에 적지 않아요.\n필요하면 정보 담당 선생님에게 물어보세요." },
+  { slug: "rooms", name: "특별실 예약", icon: "🔑", color: "#e6e0fa", column: 5 },
+  { slug: "class", name: "학년/학급", icon: "🎒", color: "#fcf0c2", column: 6 },
+  { slug: "office", name: "행정실 요청자료", icon: "🧾", color: "#d3eeef", column: 7 },
+  { slug: "grade", name: "학년 자료실", icon: "📁", color: "#e6f1cc", column: 8 },
 ] as const satisfies { slug: string; name: string; icon: string; color: string; column: number; note?: string }[];
 
 export type Category = { slug: string; name: string; icon: string; color: string; column: number; note?: string };

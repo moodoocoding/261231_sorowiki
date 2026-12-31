@@ -2,7 +2,6 @@ import { Months } from "@/components/Months.tsx";
 import { formatDay, today, type KeyDate } from "@/lib/format.ts";
 import { byMonth, daysUntil, toEvents, type Event } from "@/lib/schedule.ts";
 
-const COLORS = ["#dbe7fb", "#fde3cf", "#d8f0dd", "#fbdde3", "#e6defa", "#fdf0c4"];
 const weekday = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", weekday: "short" }).format(new Date(`${iso}T00:00:00Z`));
 const day = (iso: string) => Number(iso.slice(8));
 
@@ -35,7 +34,7 @@ export function Schedule({ dates }: { dates: KeyDate[] }) {
         key: month, name: `${Number(month.slice(5))}월`, past: month < first,
         view: (
           <>
-            <h2 style={{ background: COLORS[Number(month.slice(5)) % COLORS.length] }}>{Number(month.slice(5))}월<small className={i > 0 && months[i - 1][0].slice(0, 4) === month.slice(0, 4) ? "same" : undefined}>{month.slice(0, 4)}년</small></h2>
+            <h2>{Number(month.slice(5))}월<small className={i > 0 && months[i - 1][0].slice(0, 4) === month.slice(0, 4) ? "same" : undefined}>{month.slice(0, 4)}년</small></h2>
             <ul>
               {list.map((e, j) => (
                 <li key={j} className={e.off ? "off" : undefined}>
