@@ -1,0 +1,126 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { COOKIE, requireEditor } from "@/lib/auth.ts";
+import { findCategory } from "@/lib/categories.ts";
+import { query } from "@/lib/db.ts";
+import { formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
+import { createPage, getPage, listRevisions, setPinned, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
+import { createToken, readConfig, roleForPassword, SESSION_DAYS } from "@/lib/session.ts";
+
+export type FormState = { error: string } | null;
+
+const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const num = (f: FormData, k: string) => {
+  const n = Number(f.get(k));
+  if (!Number.isInteger(n) || n < 1) throw new Error("잘못된 요청입니다.");
+  return n;
+};
+
+export async function login(_: FormState, form: FormData): Promise<FormState> {
+  const config = readConfig();
+  if (!config) return { error: "비밀번호 설정이 끝나지 않았습니다. 관리자에게 알려 주세요." };
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  await query("DELETE FROM login_failures WHERE at < now() - interval '10 minutes'");
+  const [{ n }] = await query<{ n: number }>("SELECT count(*)::int AS n FROM login_failures WHERE ip = $1", [ip]);
+  // 학교는 여러 명이 같은 인터넷 주소를 쓰므로 한도를 넉넉히 둡니다.
+  if (n >= 30) return { error: "로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해 주세요." };
+
+  const role = roleForPassword(text(form, "password"), config);
+  if (!role) {
+    await query("INSERT INTO login_failures (ip) VALUES ($1)", [ip]);
+    return { error: "비밀번호가 맞지 않습니다." };
+  }
+  (await cookies()).set(COOKIE, createToken(role, config), {
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86400,
+    secure: h.get("x-forwarded-proto") === "https",
+  });
+  revalidatePath("/", "layout");
+  redirect(safeNext(form.get("next")));
+}
+
+export async function logout() {
+  (await cookies()).delete(COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/login");
+}
+
+function readPage(form: FormData): PageInput | string {
+  const title = text(form, "title");
+  const category = text(form, "category");
+  if (!title) return "제목을 입력해 주세요.";
+  if (title.length > 200) return "제목은 200자까지 쓸 수 있습니다.";
+  if (!findCategory(category)) return "분류를 골라 주세요.";
+  const days = form.getAll("date").map(String);
+  const labels = form.getAll("dateLabel").map((l) => String(l).trim().slice(0, 100));
+  const dates: KeyDate[] = [];
+  for (const [i, date] of days.entries()) {
+    if (!date && !labels[i]) continue;
+    if (!isValidDate(date) || !labels[i]) return "주요 날짜는 날짜와 내용을 모두 입력해 주세요.";
+    dates.push({ date, label: labels[i] });
+  }
+  dates.sort((a, b) => a.date.localeCompare(b.date));
+  const summary = text(form, "summary").slice(0, 500);
+  return { title, category, summary, body: text(form, "body"), tags: parseTags(text(form, "tags")), dates };
+}
+
+export async function savePage(_: FormState, form: FormData): Promise<FormState> {
+  await requireEditor();
+  const input = readPage(form);
+  if (typeof input === "string") return { error: input };
+  let id: number;
+  if (form.get("id")) {
+    id = num(form, "id");
+    const saved = await updatePage(id, num(form, "version"), input, text(form, "note").slice(0, 200) || "내용 수정");
+    if (!saved)
+      return { error: "그사이 다른 사람이 이 문서를 고치거나 지웠습니다. 쓰던 내용을 복사해 두고 새로고침한 뒤 다시 고쳐 주세요." };
+  } else {
+    id = await createPage(input);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/pages/${id}`);
+}
+
+export async function togglePin(form: FormData) {
+  await requireEditor();
+  await setPinned(num(form, "id"), form.get("pinned") === "true");
+  revalidatePath("/", "layout");
+}
+
+export async function trashPage(form: FormData) {
+  await requireEditor();
+  await setStatus(num(form, "id"), "trash");
+  revalidatePath("/", "layout");
+  redirect("/trash");
+}
+
+export async function untrashPage(form: FormData) {
+  await requireEditor();
+  const id = num(form, "id");
+  await setStatus(id, "published");
+  revalidatePath("/", "layout");
+  redirect(`/pages/${id}`);
+}
+
+export async function restoreRevision(form: FormData) {
+  await requireEditor();
+  const id = num(form, "id");
+  const version = num(form, "version");
+  const page = await getPage(id);
+  const rev = (await listRevisions(id)).find((r) => r.version === version);
+  if (!page || !rev) throw new Error("문서를 찾을 수 없습니다.");
+  const { title, category, summary, body, tags, dates } = rev;
+  const saved = await updatePage(id, page.version, { title, category, summary, body, tags, dates },
+    `${formatDateTime(rev.created_at)} 내용으로 되돌림`);
+  if (!saved) throw new Error("다른 사람이 동시에 고쳤습니다. 다시 시도해 주세요.");
+  revalidatePath("/", "layout");
+  redirect(`/pages/${id}`);
+}
+
+export async function deleteFile(form: FormData) {
+  await requireEditor();
+  await query("DELETE FROM files WHERE id = $1", [num(form, "fileId")]);
+  revalidatePath("/", "layout");
+}
