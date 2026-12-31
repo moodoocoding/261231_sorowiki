@@ -2,6 +2,7 @@ import { getRole } from "@/lib/auth.ts";
 import { query } from "@/lib/db.ts";
 import { readChunk, saveChunk } from "@/lib/files.ts";
 import { parseId } from "@/lib/format.ts";
+import { StorageError } from "@/lib/storage.ts";
 import { chunkCount, chunkLength, inlineType } from "@/lib/upload.ts";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,7 +24,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     await saveChunk(file, idx, data);
   } catch (e) {
     console.error("파일 저장 실패", e);
-    return fail("파일을 저장하지 못했습니다. 저장 공간이 찼거나 연결이 끊겼을 수 있습니다.", 502);
+    return fail(`파일을 저장하지 못했습니다. ${e instanceof StorageError ? e.message : "저장 공간이 찼거나 연결이 끊겼을 수 있습니다."}`, 502);
   }
   const done = await query(
     "UPDATE files SET ready = true WHERE id = $1 AND (SELECT count(*) FROM file_chunks WHERE file_id = $1) = $2 RETURNING id",
