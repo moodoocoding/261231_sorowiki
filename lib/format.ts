@@ -15,7 +15,8 @@ export const formatDay = (iso: string) =>
 export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes}B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)}KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)}GB`;
 }
 
 export function isValidDate(s: string) {
@@ -25,6 +26,9 @@ export function isValidDate(s: string) {
 }
 
 export const parseId = (s: string) => (/^[1-9]\d{0,8}$/.test(s) ? Number(s) : null);
+
+/** 입력한 글의 첫 글자(여러 부호로 된 이모지도 하나로 셉니다) */
+export const firstEmoji = (s: string) => [...new Intl.Segmenter("ko").segment(s.trim())][0]?.segment.slice(0, 32) ?? "";
 
 /** 쉼표나 #으로 구분한 태그. 중복은 하나로 합칩니다. */
 export const parseTags = (s: string) =>

@@ -132,3 +132,16 @@ main h2 { font-size: 20px; margin: 36px 0 8px; }
 }
 @media (max-width: 560px) { .hub { grid-template-columns: minmax(0, 1fr); gap: 26px; } .col { gap: 26px; } }
 @media print { .top, .toolbar, .drop, .files form, .siblings { display: none; } main { padding: 0; } }
+
+.put { display: grid; gap: 12px; border: 2px dashed #9db6ea; background: #f4f7fe; border-radius: 14px; padding: 14px 20px; margin-bottom: 28px; }
+.put.over { background: var(--ps); border-color: var(--p); }
+.put-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .put-head > span { flex: 1 1 280px; color: var(--muted); font-size: 15px; } .put-head b { display: block; color: var(--ink); font-size: 17px; }
+.put-send { display: grid; gap: 8px; justify-items: start; } .put-send .hint { margin: 0; }
+.put [role=status]:empty { display: none; }
+.check { display: flex; align-items: center; gap: 9px; min-height: 44px; } .form .check { display: flex; font-weight: 500; margin: 0; }
+.check input { width: 20px; min-height: 20px; height: 20px; flex: none; accent-color: var(--p); }
+.intake { flex: 1 1 320px; padding: 6px 0; } .intake b, .intake small { display: block; } .intake .state { font-size: 14px; font-weight: 700; color: var(--p); }
+.intake .review { color: #8c5600; } .intake .failed { color: var(--red); } .intake .done { color: #17704a; }
+.rows .intake p { margin: 2px 0 0; }
+.box ul { margin: 4px 0 0; padding-left: 20px; }
+.tool em { font-style: normal; font-size: 13px; background: #ffd44f; color: #3c2d00; border-radius: 9px; padding: 0 7px; margin-left: 5px; }

@@ -76,7 +76,8 @@ async function insertPage(q: Query, p: PageInput, note: string) {
   return row.id;
 }
 
-export const createPage = (p: PageInput) => tx((q) => insertPage(q, p, "안내 작성"));
+export const createPage = (p: PageInput, note = "안내 작성", within?: Query) =>
+  within ? insertPage(within, p, note) : tx((q) => insertPage(q, p, note));
 
 /** 위키가 완전히 비어 있을 때만 기본 메뉴를 넣습니다. 단추를 두 번 눌러도 한 번만 들어갑니다. */
 export const createStarterMenu = () =>
@@ -110,8 +111,8 @@ export const movePage = (id: number, up: boolean) =>
   });
 
 /** 불러온 뒤 다른 사람이 먼저 저장했으면 덮어쓰지 않고 false를 돌려줍니다. */
-export const updatePage = (id: number, version: number, p: PageInput, note: string) =>
-  tx(async (q) => {
+export const updatePage = (id: number, version: number, p: PageInput, note: string, within?: Query) => {
+  const run = async (q: Query) => {
     const rows = await q(
       `UPDATE pages SET title = $1, category = $2, summary = $3, body = $4, tags = $5::jsonb, dates = $6::jsonb,
          icon = $7, link = $8, version = version + 1, updated_at = now()
@@ -121,7 +122,9 @@ export const updatePage = (id: number, version: number, p: PageInput, note: stri
     if (!rows.length) return false;
     await addRevision(q, id, version + 1, p, note);
     return true;
-  });
+  };
+  return within ? run(within) : tx(run);
+};
 
 export const setStatus = (id: number, status: "published" | "trash") =>
   query("UPDATE pages SET status = $2, updated_at = now() WHERE id = $1", [id, status]);

@@ -3,6 +3,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import { Header } from "@/components/Header.tsx";
 import { getRole } from "@/lib/auth.ts";
+import { countReview } from "@/lib/intakes.ts";
 import { siteName } from "@/lib/site.ts";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="ko">
       <body>
-        {role ? <><Header site={siteName()} editor={role === "editor"} /><main>{children}</main></> : children}
+        {role ? <><Header site={siteName()} editor={role === "editor"} review={role === "editor" ? await countReview() : 0} /><main>{children}</main></> : children}
       </body>
     </html>
   );

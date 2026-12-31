@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { makeStarterMenu } from "@/app/actions.ts";
+import { IntakeBox } from "@/components/IntakeBox.tsx";
 import { MenuLink } from "@/components/MenuLink.tsx";
 import { SchoolIcon } from "@/components/SchoolIcon.tsx";
 import { requireViewer } from "@/lib/auth.ts";
 import { categoryOf, columns, type Category } from "@/lib/categories.ts";
 import { formatDay, today } from "@/lib/format.ts";
+import { aiReady } from "@/lib/organizer.ts";
 import { listPages, listTrash, upcomingDates } from "@/lib/pages.ts";
 import { siteContact, siteTitle } from "@/lib/site.ts";
 
@@ -33,6 +35,7 @@ export default async function Home() {
   return (
     <div className="wide">
       <div className="title"><SchoolIcon /><h1>{siteTitle()}</h1></div>
+      {editor && aiReady() && <IntakeBox />}
       {untouched && (
         <form className="start" action={makeStarterMenu}>
           <span><b>기본 메뉴로 시작할까요?</b> 업무 분장, 학사일정, 특별실 예약 같은 메뉴 이름을 한 번에 만들어요. 내용과 주소는 나중에 채우면 돼요.</span>

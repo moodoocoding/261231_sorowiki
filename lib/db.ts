@@ -51,12 +51,29 @@ CREATE TABLE IF NOT EXISTS file_chunks (
   data bytea NOT NULL,
   PRIMARY KEY (file_id, idx)
 );
+CREATE TABLE IF NOT EXISTS intakes (
+  id serial PRIMARY KEY,
+  status text NOT NULL DEFAULT 'uploading',
+  hint text NOT NULL DEFAULT '',
+  error text NOT NULL DEFAULT '',
+  names jsonb NOT NULL DEFAULT '[]',
+  draft jsonb,
+  page_id int REFERENCES pages(id) ON DELETE SET NULL,
+  attempt int NOT NULL DEFAULT 0,
+  started_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE files ALTER COLUMN page_id DROP NOT NULL;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS intake_id int REFERENCES intakes(id);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS key text NOT NULL DEFAULT gen_random_uuid()::text;
+ALTER TABLE file_chunks ALTER COLUMN data DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS login_failures (
   ip text NOT NULL,
   at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS pages_category ON pages (category, updated_at DESC);
 CREATE INDEX IF NOT EXISTS files_page ON files (page_id);
+CREATE INDEX IF NOT EXISTS files_intake ON files (intake_id);
 CREATE INDEX IF NOT EXISTS login_failures_ip ON login_failures (ip, at);
 `;
 

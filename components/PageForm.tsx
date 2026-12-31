@@ -8,7 +8,10 @@ import { CATEGORIES } from "@/lib/categories.ts";
 import type { KeyDate } from "@/lib/format.ts";
 
 export type Draft = {
-  id?: number; version?: number; title: string; icon: string; link: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
+  id?: number; version?: number;
+  /** AI 정리함에서 확인 중인 자료 번호 */
+  intake?: number;
+  title: string; icon: string; link: string; category: string; summary: string; body: string; tags: string[]; dates: KeyDate[];
 };
 const TOOLS: { label: string; before: string; after?: string; line?: boolean; sample: string }[] = [
   { label: "제목", before: "## ", line: true, sample: "소제목" },
@@ -57,6 +60,7 @@ export function PageForm({ draft }: { draft: Draft }) {
         startTransition(() => action(data));
       }}>
       {draft.id && <><input type="hidden" name="id" value={draft.id} /><input type="hidden" name="version" value={draft.version} /></>}
+      {draft.intake && <input type="hidden" name="intake" value={draft.intake} />}
       <div className="name-row">
         <div><label htmlFor="icon">그림</label><input id="icon" name="icon" defaultValue={draft.icon} placeholder="📄" maxLength={16} /></div>
         <div><label htmlFor="title">제목</label><input id="title" name="title" defaultValue={draft.title} required maxLength={200} /></div>
@@ -98,12 +102,13 @@ export function PageForm({ draft }: { draft: Draft }) {
         {preview && <div className="preview"><Markdown>{body || "내용이 없습니다."}</Markdown></div>}
         <textarea id="body" name="body" ref={area} rows={18} hidden={preview} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
-      {draft.id && <div><label htmlFor="note">고친 내용</label><input id="note" name="note" maxLength={200} placeholder="예: 신청 기간 변경 (선택)" /></div>}
+      {draft.id && !draft.intake && <div><label htmlFor="note">고친 내용</label><input id="note" name="note" maxLength={200} placeholder="예: 신청 기간 변경 (선택)" /></div>}
+      {draft.intake && <label className="check"><input type="checkbox" name="keepFiles" />원본 파일도 안내에 붙이기 (붙이지 않으면 위키에서 지워져요)</label>}
       {state?.error && <p className="error" role="alert">{state.error}</p>}
       <div className="row">
-        <button className="btn primary" disabled={pending} onClick={() => { dirty.current = false; }}>{pending ? "저장하는 중" : "저장"}</button>
-        <Link className="btn" href={draft.id ? `/pages/${draft.id}` : "/"}>취소</Link>
-        {!draft.id && <span className="muted">첨부 파일은 저장한 뒤에 올릴 수 있어요.</span>}
+        <button className="btn primary" disabled={pending} onClick={() => { dirty.current = false; }}>{pending ? "저장하는 중" : draft.intake ? "확인했어요, 올리기" : "저장"}</button>
+        <Link className="btn" href={draft.intake ? "/inbox" : draft.id ? `/pages/${draft.id}` : "/"}>취소</Link>
+        {!draft.id && !draft.intake && <span className="muted">첨부 파일은 저장한 뒤에 올릴 수 있어요.</span>}
       </div>
     </form>
   );

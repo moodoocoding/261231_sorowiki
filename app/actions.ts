@@ -5,8 +5,11 @@ import { redirect } from "next/navigation";
 import { COOKIE, requireEditor } from "@/lib/auth.ts";
 import { findCategory } from "@/lib/categories.ts";
 import { query } from "@/lib/db.ts";
-import { cleanLink, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
+import { removeFiles } from "@/lib/files.ts";
+import { cleanLink, firstEmoji, formatDateTime, isValidDate, parseTags, safeNext, type KeyDate } from "@/lib/format.ts";
 import { createPage, createStarterMenu, getPage, listRevisions, movePage, setStatus, updatePage, type PageInput } from "@/lib/pages.ts";
+import { discardIntake, finishIntake, getIntake, retryIntake } from "@/lib/intakes.ts";
+import { UserError } from "@/lib/sources.ts";
 import { createToken, readConfig, roleForPassword, SESSION_DAYS } from "@/lib/session.ts";
 
 export type FormState = { error: string } | null;
@@ -55,7 +58,7 @@ function readPage(form: FormData): PageInput | string {
   if (!findCategory(category)) return "묶음을 골라 주세요.";
   const link = cleanLink(text(form, "link"));
   if (link === null) return "바깥 주소를 확인해 주세요. 예: https://docs.google.com/...";
-  const icon = [...new Intl.Segmenter("ko").segment(text(form, "icon"))][0]?.segment.slice(0, 32) ?? "";
+  const icon = firstEmoji(text(form, "icon"));
   const days = form.getAll("date").map(String);
   const labels = form.getAll("dateLabel").map((l) => String(l).trim().slice(0, 100));
   const dates: KeyDate[] = [];
@@ -74,7 +77,19 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
   const input = readPage(form);
   if (typeof input === "string") return { error: input };
   let id: number;
-  if (form.get("id")) {
+  if (form.get("intake")) {
+    const intakeId = num(form, "intake");
+    const intake = await getIntake(intakeId);
+    if (intake?.status !== "review") return { error: "이미 처리된 자료예요. AI 정리함에서 확인해 주세요." };
+    const pageId = form.get("id") ? num(form, "id") : null;
+    try {
+      id = await finishIntake(intakeId, { status: "review", attempt: intake.attempt },
+        { input, pageId, version: pageId ? num(form, "version") : 0, reasons: [] }, "AI가 정리하고 사람이 확인", form.get("keepFiles") === "on");
+    } catch (e) {
+      if (e instanceof UserError) return { error: e.message };
+      throw e;
+    }
+  } else if (form.get("id")) {
     id = num(form, "id");
     const saved = await updatePage(id, num(form, "version"), input, text(form, "note").slice(0, 200) || "내용 수정");
     if (!saved)
@@ -130,6 +145,20 @@ export async function restoreRevision(form: FormData) {
 
 export async function deleteFile(form: FormData) {
   await requireEditor();
-  await query("DELETE FROM files WHERE id = $1", [num(form, "fileId")]);
+  await removeFiles([num(form, "fileId")]);
   revalidatePath("/", "layout");
+}
+
+export async function redoIntake(form: FormData) {
+  await requireEditor();
+  await retryIntake(num(form, "id"));
+  revalidatePath("/", "layout");
+  redirect("/inbox");
+}
+
+export async function dropIntake(form: FormData) {
+  await requireEditor();
+  await discardIntake(num(form, "id"));
+  revalidatePath("/", "layout");
+  redirect("/inbox");
 }

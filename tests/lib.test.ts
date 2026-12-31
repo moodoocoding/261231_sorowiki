@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CATEGORIES, categoryOf, columns, STARTER_MENU, findCategory } from "../lib/categories.ts";
+import { screen } from "../lib/privacy.ts";
 import { cleanLink, isValidDate, likePattern, linkWikiTitles, parseId, parseTags, safeNext, today } from "../lib/format.ts";
 import { createToken, readConfig, roleForPassword, verifyToken } from "../lib/session.ts";
-import { CHUNK_SIZE, chunkCount, chunkLength, inlineType } from "../lib/upload.ts";
+import { sourceKind, CHUNK_SIZE, chunkCount, chunkLength, inlineType } from "../lib/upload.ts";
 
 const c = { viewer: "view", editor: "edit", secret: "s".repeat(32) };
 
@@ -63,4 +64,28 @@ test("묶음과 기본 메뉴가 서로 맞는다", () => {
   assert.equal(columns().flat().length, CATEGORIES.length);
   assert.equal(categoryOf("옛날묶음").slug, "etc");
   for (const [slug] of STARTER_MENU) assert.ok(findCategory(slug), slug);
+});
+test("고유번호와 비밀번호를 가리고, 원본 값은 알리지 않는다", () => {
+  const r = screen("주민등록번호 900101-1234567\n비밀번호: abcd1234!\n담당 010-1234-5678");
+  assert.ok(!r.text.includes("1234567") && !r.text.includes("abcd1234!"), r.text);
+  assert.deepEqual(r.found, ["주민등록번호", "비밀번호", "휴대전화 번호"]);
+});
+test("표와 한 줄에 적힌 비밀번호도 가린다", () => {
+  const table = screen("| 이름 | PW | 비고 |\n| --- | --- | --- |\n| 와이파이 | qwer1234 | 3층 |\n\n끝 abcd1234");
+  assert.equal(table.text, "| 이름 | PW | 비고 |\n| --- | --- | --- |\n| 와이파이 | ●●●●●●●● | 3층 |\n\n끝 abcd1234");
+  for (const t of ["ID/PW : school / pass1234", "| 비밀번호 | pass1234 |", "**PW :** pass1234!", "비밀번호는 pass1234입니다"]) {
+    const r = screen(t);
+    assert.ok(!r.text.includes("pass1234"), r.text);
+    assert.deepEqual(r.found, ["비밀번호"]);
+  }
+});
+test("전화번호는 그대로 둔다", () => {
+  assert.deepEqual(screen("문의: 010-1234-5678, 043-123-4567"), { text: "문의: 010-1234-5678, 043-123-4567", found: ["휴대전화 번호"] });
+});
+test("평범한 안내는 개인정보로 보지 않는다", () => {
+  assert.deepEqual(screen("비밀번호: 정보 담당 선생님에게 문의\n행정실 043-123-4567\n2027. 3. 24. 09:00~12:00, 예산 1,200,000원\n비밀번호 변경: 2027-03-02까지").found, []);
+});
+test("AI가 읽을 수 있는 형식", () => {
+  assert.equal(sourceKind("계획.HWPX"), "text"); assert.equal(sourceKind("a.pdf"), "pdf"); assert.equal(sourceKind("a.jpeg"), "image");
+  for (const n of ["a.zip", "a.mp4", "이름없음", "a.heic"]) assert.equal(sourceKind(n), undefined);
 });
