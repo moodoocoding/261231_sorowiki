@@ -168,3 +168,23 @@ test("주간 탭을 날짜 순서로 놓는다", async () => {
   assert.deepEqual(shortDay("12/28"), { day: 28, name: "" });
   assert.equal(shortDay("담당자"), null);
 });
+
+test("특별실 신청 칸을 반과 수업 내용으로 나눈다", async () => {
+  const { joinBooking, parseBooking, periodOf } = await import("../lib/booking.ts");
+  for (const [text, cls, topic] of [
+    ["3-1", "3-1", ""], ["6 - 2\n전기의 이용(6차시)", "6-2", "전기의 이용(6차시)"], ["4- 6     지층 (6차시) 70~71", "4-6", "지층 (6차시) 70~71"],
+    ["(3-5)자석 놀이(p.18~19)", "3-5", "자석 놀이(p.18~19)"], ["5학년 2반\n산과 염기", "5-2", "산과 염기"],
+  ]) assert.deepEqual(parseBooking(text), { cls, topic });
+  for (const text of ["실무사 부재", "", "3학년 회의", "9-1 없음", "3-1~3-4 합동"]) assert.equal(parseBooking(text), null);
+  assert.equal(joinBooking("3-1", " 물 "), "3-1\n물");
+  assert.equal(joinBooking("3-1", ""), "3-1");
+  assert.deepEqual(periodOf("2교시\n(9:50~10:30)"), { start: 590, end: 630 });
+  assert.equal(periodOf("아침"), null);
+});
+
+test("연도가 없는 날짜는 가까운 해로 본다", async () => {
+  const { dateOf } = await import("../lib/grid.ts");
+  assert.equal(dateOf("1월 1일", "2026-12-31"), "2027-01-01");
+  assert.equal(dateOf("12월 28일", "2027-01-02"), "2026-12-28");
+  assert.equal(dateOf("담당", "2026-12-31"), null);
+});

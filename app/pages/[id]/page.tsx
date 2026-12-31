@@ -78,7 +78,7 @@ export default async function Page({ params, searchParams }: Props) {
       {page.link && !ref && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
       {page.summary && <p className="lead">{page.summary}</p>}
-      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} verb={category.slug === "rooms" ? "신청" : "쓰기"} color={category.color} />}
+      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} booking={category.slug === "rooms"} color={category.color} />}
       {calendar && <Schedule dates={page.dates} />}
       {page.dates.length > 0 && !calendar && (
         <DateCards dates={page.dates} />

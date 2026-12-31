@@ -6,7 +6,7 @@ import { today } from "@/lib/format.ts";
 import { isDay, sheetRef, sortTabs, type Tab } from "@/lib/grid.ts";
 import type { SheetView } from "@/lib/sheet.ts";
 
-export function Sheet({ view, link, page, editor, connected, verb, color }: { view: SheetView | null; link: string; page: number; editor: boolean; connected: boolean; verb: string; color: string }) {
+export function Sheet({ view, link, page, editor, connected, booking, color }: { view: SheetView | null; link: string; page: number; editor: boolean; connected: boolean; booking: boolean; color: string }) {
   if (!view) return <div className="wait"><p>구글 시트를 읽지 못했어요. 시트의 공유 설정이 “링크가 있는 모든 사용자”인지 확인해 주세요.</p><a className="btn" href={link} target="_blank" rel="noopener noreferrer">구글 시트 열기 ↗</a></div>;
   const { grid, tabs, gid, current } = view;
   const now = today();
@@ -33,7 +33,7 @@ export function Sheet({ view, link, page, editor, connected, verb, color }: { vi
       </div>
       {current === false && <p className="muted">이번 주 탭이 아직 없어서 가장 가까운 주를 보여 드려요.</p>}
       {grid.notes.length > 0 && <div className="notes">{grid.notes.map((n) => <p key={n}>{n}</p>)}</div>}
-      {grid.head.length > 0 && <SheetTable grid={grid} days={days} page={page} gid={gid} canEdit={connected} verb={verb} />}
+      {grid.head.length > 0 && <SheetTable grid={grid} today={now} page={page} gid={gid} canEdit={connected} booking={booking} />}
     </section>
   );
 }

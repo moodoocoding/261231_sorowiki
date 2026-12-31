@@ -109,3 +109,12 @@ export function shortDay(date: string, name = "") {
   const m = /^(\d{1,2})(?:월 ?|[/.] ?)(\d{1,2})일?\.?$/.exec(date);
   return m ? { day: Number(m[2]), name: WEEKDAYS.includes(name[0]) ? name[0] : "" } : null;
 }
+
+/** "12월 28일"을 오늘과 가장 가까운 해의 날짜(YYYY-MM-DD)로 */
+export function dateOf(cell: string, today: string) {
+  const m = /^(\d{1,2})(?:월 ?|[/.] ?)(\d{1,2})일?\.?$/.exec(cell);
+  if (!m) return null;
+  const year = Number(today.slice(0, 4)), end = `-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  const gap = (d: string) => Math.abs(time(d) - time(today));
+  return [year - 1, year, year + 1].map((y) => `${y}${end}`).filter((d) => !Number.isNaN(time(d))).sort((a, b) => gap(a) - gap(b))[0] ?? null;
+}
