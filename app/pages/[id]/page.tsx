@@ -52,19 +52,19 @@ export default async function Page({ params, searchParams }: Props) {
     </>
   );
   const calendar = page.dates.length >= SCHEDULE_MIN;
+  const title = <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>;
+  const menu = ref && (
+    <SheetMenu link={page.link} gid={view?.gid} page={id} editor={editor} connected={Boolean(script?.url)}>
+      <Link href={`/category/${category.slug}`}>{category.name} 모두 보기</Link>
+      <Link href={`/pages/${id}/history`}>수정 이력</Link>
+      {editor && <Link href={`/pages/${id}/edit`}>안내 고치기</Link>}
+      {tools}
+    </SheetMenu>
+  );
   return (
     <article className={calendar || ref ? "wide" : "narrow"}>
-      <div className="crumb"><Link href="/">홈</Link><Link className="tag" style={{ background: category.color }} href={`/category/${category.slug}`}><span aria-hidden="true">{category.icon}</span> {category.name}</Link><b>{page.title}</b></div>
-      <div className={ref ? "head" : undefined}>
-        <h1><span aria-hidden="true">{page.icon || "📄"}</span> {page.title}</h1>
-        {ref && (
-          <SheetMenu link={page.link} gid={view?.gid} page={id} editor={editor} connected={Boolean(script?.url)}>
-            <Link href={`/pages/${id}/history`}>수정 이력</Link>
-            {editor && <Link href={`/pages/${id}/edit`}>안내 고치기</Link>}
-            {tools}
-          </SheetMenu>
-        )}
-      </div>
+      {!ref && <div className="crumb"><Link href="/">홈</Link><Link className="tag" style={{ background: category.color }} href={`/category/${category.slug}`}><span aria-hidden="true">{category.icon}</span> {category.name}</Link><b>{page.title}</b></div>}
+      {!ref && title}
       {!ref && <div className="meta">
         <span>{formatDateTime(page.updated_at)} 수정</span>
         <Link href={`/pages/${id}/history`}>수정 이력</Link>
@@ -77,8 +77,9 @@ export default async function Page({ params, searchParams }: Props) {
       )}
       {page.link && !ref && <p><a className="btn primary" href={page.link} target="_blank" rel="noopener noreferrer">바깥 페이지 열기 ↗</a></p>}
       {empty && <p className="wait">{editor ? "아직 내용이 없어요. 고치기를 눌러 글을 쓰거나, 구글 시트 같은 바깥 주소를 넣어 주세요." : "아직 준비 중인 안내예요."}</p>}
-      {page.summary && <p className="lead">{page.summary}</p>}
-      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} booking={category.slug === "rooms"} color={category.color} />}
+      {page.summary && !ref && <p className="lead">{page.summary}</p>}
+      {ref && <Sheet view={view} link={page.link} page={id} editor={editor} connected={Boolean(script?.url)} booking={category.slug === "rooms"} color={category.color} title={title} menu={menu} />}
+      {ref && page.summary && <p className="notes">{page.summary}</p>}
       {calendar && <Schedule dates={page.dates} />}
       {page.dates.length > 0 && !calendar && (
         <DateCards dates={page.dates} />

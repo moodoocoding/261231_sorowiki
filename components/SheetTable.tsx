@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { saveCell } from "@/app/actions.ts";
 import { CellDialog, MyClassDialog } from "@/components/CellDialog.tsx";
 import { parseBooking, periodOf } from "@/lib/booking.ts";
@@ -25,7 +25,7 @@ const clock = () => {
 };
 
 /** 칸을 누르면 바로 쓰고, 저장하면 구글 시트에 들어갑니다. booking이면 특별실 신청표로 보여 줍니다. */
-export function SheetTable({ grid, today, page, gid, canEdit, booking }: { grid: Grid; today: string; page: number; gid: string; canEdit: boolean; booking: boolean }) {
+export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking }: { bar: ReactNode; menu: ReactNode; grid: Grid; today: string; page: number; gid: string; canEdit: boolean; booking: boolean }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saved, setSaved] = useState<Record<string, Saved>>({});
   const [done, setDone] = useState("");
@@ -63,6 +63,12 @@ export function SheetTable({ grid, today, page, gid, canEdit, booking }: { grid:
     if (box && th && side) box.scrollLeft = th.offsetLeft - side.offsetWidth;
   }, [gid]);
 
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(""), 6000);
+    return () => clearTimeout(timer);
+  }, [done]);
+
   const key = (r: number, c: number) => `${gid}:${grid.at[r]}:${grid.cols[c]}`;
   // 구글이 새 내용을 내보내기까지 잠깐 걸리므로, 그동안은 방금 저장한 글을 보여 줍니다.
   const show = (r: number, c: number) => {
@@ -77,8 +83,6 @@ export function SheetTable({ grid, today, page, gid, canEdit, booking }: { grid:
   const past = (r: number, c: number) => Boolean(room && dates[c] && (dates[c]! < today || (now && dates[c] === now.date && periods[r] && periods[r]!.end <= now.min)));
   const free = (c: number) => grid.rows.filter((_, r) => !show(r, c) && !past(r, c)).length;
   const live = (r: number) => Boolean(room && now && dates.includes(now.date) && periods[r] && periods[r]!.start <= now.min && now.min < periods[r]!.end);
-  const slots = room ? dated.flatMap((c) => grid.rows.map((_, r) => ({ r, c }))) : [];
-  const firstFree = now && slots.find(({ r, c }) => !show(r, c) && !past(r, c));
   const nextOf = (r: number, c: number) => (room && r + 1 < grid.rows.length && !show(r + 1, c) ? `${label(r + 1)} ${hours(r + 1)}`.trim() : "");
   const open = (r: number, c: number) => { setDone(""); setEditing({ r, c, old: show(r, c), error: "" }); };
 
@@ -106,14 +110,13 @@ export function SheetTable({ grid, today, page, gid, canEdit, booking }: { grid:
 
   return (
     <>
-      {room && (
-        <div className="room-bar">
-          {firstFree && (canEdit
-            ? <button type="button" className="btn primary" onClick={() => { setPick({ gid, c: firstFree.c }); open(firstFree.r, firstFree.c); }}>가장 빠른 빈 시간 · {short[firstFree.c]!.name} {label(firstFree.r)}</button>
-            : <p>가장 빠른 빈 시간 <b>{short[firstFree.c]!.name} {label(firstFree.r)}</b></p>)}
-          <button type="button" className="btn mine-pick" onClick={() => setAsking(true)}>{mine ? <>우리 반 <b>{mine}</b></> : "우리 반 고르기"}</button>
+      <div className="sheet-bar">
+        {bar}
+        <div className="side">
+          {room && <button type="button" className="btn mine-pick" onClick={() => setAsking(true)}>우리 반{mine ? <b>{mine}</b> : " 고르기"}</button>}
+          {menu}
         </div>
-      )}
+      </div>
       <p className="saved" role="status">{done}</p>
       {weekly && (
         <div className="day-tabs" role="group" aria-label="요일 고르기">
@@ -126,7 +129,7 @@ export function SheetTable({ grid, today, page, gid, canEdit, booking }: { grid:
       <div className={cls("scroll", weekly && "weekly", room && "room")} ref={scroll}>
         <table>
           <thead><tr>{grid.head[0].map((c, i) => <th key={i} className={cls(days[i] && "today", hide(i), room && dates[i] && dates[i]! < today && "over")}>{weekly && short[i]
-            ? <><span aria-label={day(i)}><small>{short[i]!.name}</small> {short[i]!.day}{days[i] && <i>오늘</i>}</span>{room && dates[i]! >= today && <small className="left">{free(i) ? `빈 시간 ${free(i)}` : "빈 시간 없음"}</small>}</>
+            ? <><span aria-label={day(i)}><small>{short[i]!.name}</small> {short[i]!.day}{days[i] && <i>오늘</i>}</span></>
             : <>{c}{grid.head[1]?.[i] && <small>{grid.head[1][i]}</small>}</>}</th>)}</tr></thead>
           <tbody>
             {grid.rows.map((row, r) => (

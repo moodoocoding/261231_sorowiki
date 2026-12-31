@@ -1,23 +1,19 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { joinBooking, parseBooking } from "@/lib/booking.ts";
+import { CLASS_COUNT, joinBooking, parseBooking } from "@/lib/booking.ts";
 
-const GRADES = ["1", "2", "3", "4", "5", "6"], ROOMS = ["1", "2", "3", "4", "5", "6", "7", "8"];
-
-function Chips({ name, unit, list, value, onPick }: { name: string; unit: string; list: string[]; value: string; onPick: (v: string) => void }) {
-  return <div className={`chips n${list.length}`} role="group" aria-label={name}>{list.map((x) => <button type="button" key={x} aria-pressed={x === value} aria-label={`${x}${unit}`} onClick={() => onPick(x)}>{x}<small>{unit}</small></button>)}</div>;
-}
-
-export function ClassPicker({ value, onChange }: { value: string; onChange: (cls: string) => void }) {
-  const [grade, room] = value.split("-");
+/** 모든 반을 펼쳐 놓고 한 번에 고릅니다. */
+export function ClassPicker({ value, onPick }: { value: string; onPick: (cls: string) => void }) {
   return (
     <div className="class-pick">
-      <Chips name="학년" unit="학년" list={GRADES} value={grade ?? ""} onPick={(g) => onChange(`${g}-${room ?? ""}`)} />
-      <Chips name="반" unit="반" list={ROOMS} value={room ?? ""} onPick={(r) => onChange(`${grade ?? ""}-${r}`)} />
+      {Object.entries(CLASS_COUNT).map(([grade, count]) => (
+        <div key={grade} role="group" aria-label={`${grade}학년`}>
+          {Array.from({ length: count }, (_, i) => `${grade}-${i + 1}`).map((c) => <button type="button" key={c} aria-pressed={c === value} aria-label={c.replace("-", "학년 ") + "반"} onClick={() => onPick(c)}>{c}</button>)}
+        </div>
+      ))}
     </div>
   );
 }
-export const isClass = (cls: string) => /^\d-\d+$/.test(cls);
 
 function Modal({ title, sub, busy, onClose, children }: { title: string; sub?: string; busy?: boolean; onClose: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -34,14 +30,12 @@ function Modal({ title, sub, busy, onClose, children }: { title: string; sub?: s
 }
 
 export function MyClassDialog({ mine, onPick, onClose }: { mine: string; onPick: (cls: string) => void; onClose: () => void }) {
-  const [cls, setCls] = useState(mine);
   return (
-    <Modal title="우리 반 고르기" onClose={onClose}>
-      <p className="muted">우리 반 신청이 진하게 보이고, 신청할 때 반이 미리 채워져요. 이 기기에만 기억돼요.</p>
-      <ClassPicker value={cls} onChange={setCls} />
+    <Modal title="우리 반" sub="신청할 때 미리 채워지고, 표에서 진하게 보여요" onClose={onClose}>
+      <ClassPicker value={mine} onPick={onPick} />
       <div className="row">
-        <button type="button" className="btn primary" disabled={!isClass(cls)} onClick={() => onPick(cls)}>정하기</button>
-        {mine && <button type="button" className="btn" onClick={() => onPick("")}>정하지 않기</button>}
+        <button type="button" className="btn" onClick={onClose}>닫기</button>
+        {mine && <button type="button" className="textbtn swap" onClick={() => onPick("")}>정하지 않기</button>}
       </div>
     </Modal>
   );
@@ -62,7 +56,7 @@ export function CellDialog({ title, sub, old, error, saving, booking, mine, next
   // 반으로 시작하지 않는 글("실무사 부재" 등)은 그대로 고칩니다.
   const [free, setFree] = useState(!booking || (was !== "" && !parsed));
   const [cls, setCls] = useState(parsed?.cls ?? mine);
-  const [picking, setPicking] = useState(!isClass(parsed?.cls ?? mine));
+  const [picking, setPicking] = useState(!(parsed?.cls ?? mine));
   const [topic, setTopic] = useState(free ? was : (parsed?.topic ?? ""));
   const [both, setBoth] = useState(false);
   const [locked, setLocked] = useState(booking && was !== "" && parsed?.cls !== mine);
@@ -78,13 +72,13 @@ export function CellDialog({ title, sub, old, error, saving, booking, mine, next
     </Modal>
   );
 
-  const ready = free ? true : isClass(cls);
+  const ready = free || cls !== "";
   const save = () => { if (ready && !saving) onSave(free ? topic : joinBooking(cls, topic), both); };
   return (
     <Modal title={title} sub={sub} busy={saving} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save(); }}>
         {!free && (picking
-          ? <ClassPicker value={cls} onChange={setCls} />
+          ? <ClassPicker value={cls} onPick={(c) => { setCls(c); setPicking(false); }} />
           : <p className="who"><b>{cls}</b><button type="button" className="textbtn" onClick={() => setPicking(true)}>다른 반으로</button></p>)}
         <label htmlFor="cell-text">{free ? "내용" : "수업 내용"}</label>
         <textarea id="cell-text" autoFocus={free || !picking} rows={2} maxLength={480} placeholder={free ? "칸에 쓸 내용" : "예: 물의 상태 변화 (2차시) 26~27쪽"} value={topic} disabled={saving}
