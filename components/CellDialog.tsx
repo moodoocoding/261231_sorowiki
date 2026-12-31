@@ -50,7 +50,8 @@ export function CellDialog({ title, sub, old, error, saving, anchor, booking, mi
   });
   const [topic, setTopic] = useState(plain ? was : (parsed?.topic ?? ""));
   const [both, setBoth] = useState(false);
-  const [locked, setLocked] = useState(booking && was !== "" && parsed?.cls !== mine);
+  const [locked, setLocked] = useState(booking && was !== "");
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => { box.current?.showModal(); }, []);
   useLayoutEffect(() => {
@@ -80,10 +81,22 @@ export function CellDialog({ title, sub, old, error, saving, anchor, booking, mi
         {locked ? (
           <>
             <p className="booked">{parsed && <b>{parsed.cls}</b>}{parsed ? parsed.topic : was}</p>
-            <div className="row">
-              <button type="button" className="btn" autoFocus onClick={onClose}>닫기</button>
-              <button type="button" className="textbtn swap" onClick={() => setLocked(false)}>내용 고치기</button>
-            </div>
+            {error && <p className="error" role="alert">{error}</p>}
+            {asking ? (
+              <>
+                <p>{parsed ? "이 신청을" : "이 글을"} 삭제할까요? 구글 시트에서도 지워져요.</p>
+                <div className="row">
+                  <button type="button" className="btn danger" disabled={saving} onClick={() => onSave("", false)}>{saving ? "삭제하는 중" : "삭제하기"}</button>
+                  <button type="button" className="btn" autoFocus disabled={saving} onClick={() => setAsking(false)}>그만두기</button>
+                </div>
+              </>
+            ) : (
+              <div className="row">
+                <button type="button" className="btn" onClick={() => setLocked(false)}>고치기</button>
+                <button type="button" className="btn danger" onClick={() => setAsking(true)}>삭제</button>
+                <button type="button" className="btn swap" autoFocus onClick={onClose}>닫기</button>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -96,7 +109,7 @@ export function CellDialog({ title, sub, old, error, saving, anchor, booking, mi
             <div className="row">
               <button className="btn primary" disabled={saving || !ready}>{saving ? "저장하는 중" : booking && !was ? "신청하기" : "저장"}</button>
               <button type="button" className="btn" disabled={saving} onClick={onClose}>닫기</button>
-              {old && was && <button type="button" className="btn danger" disabled={saving} onClick={() => onSave("", false)}>{booking && parsed ? "신청 취소" : "칸 비우기"}</button>}
+              {!booking && old && was && <button type="button" className="btn danger" disabled={saving} onClick={() => onSave("", false)}>칸 비우기</button>}
             </div>
           </>
         )}

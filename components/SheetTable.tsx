@@ -104,7 +104,7 @@ export function SheetTable({ grid, bar, menu, today, page, gid, canEdit, booking
     const second = both ? await put(r + 1, "") : null;
     setDone(second && "error" in second ? `${at}만 신청했어요. ${label(r + 1)}: ${second.error}`
       : !room ? `${at} 칸을 구글 시트에 저장했어요.`
-      : value ? `${at}${second ? `, ${label(r + 1)}` : ""} 신청을 저장했어요.` : `${at} 신청을 취소했어요.`);
+      : value ? `${at}${second ? `, ${label(r + 1)}` : ""} 신청을 저장했어요.` : `${at} 신청을 삭제했어요.`);
     setEditing(null);
   });
 
