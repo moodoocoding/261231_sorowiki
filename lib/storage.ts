@@ -30,7 +30,7 @@ function config() {
     base: `${env("S3_ENDPOINT").replace(/\/+$/, "")}/${env("S3_BUCKET")}`,
     client: new AwsClient({
       accessKeyId: env("S3_ACCESS_KEY_ID"), secretAccessKey: env("S3_SECRET_ACCESS_KEY"),
-      service: "s3", region: env("S3_REGION") || "auto", retries: 3,
+      service: "s3", region: env("S3_REGION") || "auto",
     }),
   };
 }
@@ -40,10 +40,21 @@ export const hasObjectStorage = () => config() !== null;
 async function call(method: "GET" | "PUT" | "DELETE", key: string, body?: Uint8Array<ArrayBuffer>) {
   const c = config();
   if (!c) throw new Error("파일 저장소가 설정되지 않았습니다.");
-  const res = await c.client.fetch(`${c.base}/${key}`, { method, body, signal: AbortSignal.timeout(60_000) }).catch((e) => {
-    console.error("파일 저장소 연결 실패", method, e);
-    throw new StorageError("파일 저장소에 연결하지 못했습니다. S3_ENDPOINT 주소를 확인해 주세요.");
-  });
+  let res!: Response;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    // 서명한 Request를 그대로 보내면 Next.js가 본문을 스트림으로 바꿔 Content-Length가 빠지고,
+    // 저장소가 501로 거절합니다. 그래서 주소, 헤더, 본문을 따로 넘깁니다.
+    const signed = await c.client.sign(`${c.base}/${key}`, { method, body });
+    res = await fetch(signed.url, {
+      method, headers: signed.headers, body, cache: "no-store", signal: AbortSignal.timeout(60_000),
+    }).catch((e) => {
+      console.error("파일 저장소 연결 실패", method, e);
+      throw new StorageError("파일 저장소에 연결하지 못했습니다. S3_ENDPOINT 주소를 확인해 주세요.");
+    });
+    if (attempt === 3 || res.status === 501 || (res.status < 500 && res.status !== 429)) break;
+    await res.body?.cancel();
+    await new Promise((r) => setTimeout(r, 200 * attempt));
+  }
   if (!res.ok && !(method === "DELETE" && res.status === 404)) {
     const text = await res.text();
     console.error("파일 저장소 오류", method, res.status, text.slice(0, 300));
